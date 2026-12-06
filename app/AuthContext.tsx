@@ -17,6 +17,9 @@ interface AuthContextValue {
   isAdmin: boolean;
   // Bumped whenever sync changed letters on this device, so open views reload them.
   syncVersion: number;
+  // False until this device's progress was checked against the cloud once after sign-in (or the
+  // check failed): until then a puzzle with no local progress may still have some.
+  progressReady: boolean;
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
   pushChanges: () => void;
@@ -29,6 +32,7 @@ const AuthContext = createContext<AuthContextValue>({
   loading: true,
   isAdmin: false,
   syncVersion: 0,
+  progressReady: true,
   syncStatus: { kind: "synced", unsent: 0 },
   syncNow: async () => {},
   pushChanges: () => {},
@@ -42,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
+  const [progressReady, setProgressReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({ kind: "synced", unsent: 0 });
   const userRef = useRef<User | null>(null);
 
@@ -69,7 +74,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(nextUser);
       setIsAdmin(false);
       setLoading(false);
-      if (nextUser) void syncNow();
+      setProgressReady(!nextUser);
+      if (nextUser) {
+        void syncNow().then(() => {
+          if (userRef.current === nextUser) setProgressReady(true);
+        });
+      }
       if (nextUser && !nextUser.isAnonymous) {
         // A fresh token picks up a claim granted since the last sign-in; offline, the cached one.
         nextUser
@@ -121,7 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, syncVersion, syncStatus, syncNow, pushChanges, signOut }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, syncVersion, progressReady, syncStatus, syncNow, pushChanges, signOut }}>
       {children}
     </AuthContext.Provider>
   );

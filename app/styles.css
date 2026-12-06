@@ -3283,6 +3283,64 @@ select {
   to { background-position: 100% 0; }
 }
 
+/* Home page loading: placeholder bars while puzzles or cloud progress are on their way. */
+.skeleton {
+  display: inline-block;
+  height: 0.85em;
+  max-width: 100%;
+  vertical-align: middle;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eee7e8 40%, #faf6f6 50%, #eee7e8 60%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton-row {
+  pointer-events: none;
+}
+
+.skeleton-caption {
+  margin: 12px 14px 4px;
+  font-size: 0.9rem;
+}
+
+.list-syncing {
+  font-size: 0.85rem;
+}
+
+.progress-bar-fill {
+  transition: width 0.5s ease;
+}
+
+/* The continue strip opens (height 0 → its own) when it turns up after the page was shown. */
+.continue-strip-in {
+  display: grid;
+  animation: continue-strip-in 0.35s ease-out;
+}
+
+.continue-strip-inner {
+  min-height: 0;
+}
+
+.continue-strip-in .continue-strip-inner {
+  animation: continue-strip-clip 0.35s;
+}
+
+@keyframes continue-strip-in {
+  from {
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes continue-strip-clip {
+  from, to { overflow: hidden; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .solution-modal,
   .auth-modal,
@@ -3301,6 +3359,16 @@ select {
     background: none;
     color: #776b6d;
     animation: none;
+  }
+
+  .skeleton,
+  .continue-strip-in,
+  .continue-strip-in .continue-strip-inner {
+    animation: none;
+  }
+
+  .progress-bar-fill {
+    transition: none;
   }
 }
 

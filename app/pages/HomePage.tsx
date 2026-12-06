@@ -251,9 +251,25 @@ function openPuzzle(id: string): void {
 // No puzzles on the device yet: they arrive with the first successful check (app/puzzleSync.ts).
 function EmptyLibrary({ sync }: { sync: PuzzleSyncState }) {
   if (sync === "checking") {
+    // The list's own shape, so nothing jumps when the puzzles arrive.
     return (
-      <div className="empty-state" role="status">
-        <p>در حال دریافت جدول‌ها…</p>
+      <div className="puzzle-table-wrapper" role="status" aria-label="در حال دریافت جدول‌ها">
+        <p className="skeleton-caption shimmer-text">در حال دریافت جدول‌ها…</p>
+        <table className="puzzle-table" aria-hidden="true">
+          <PuzzleTableHead />
+          <tbody>
+            {Array.from({ length: 8 }, (_, i) => (
+              <tr key={i} className="puzzle-row skeleton-row">
+                <td className="td-id"><span className="skeleton" style={{ width: 28 }} /></td>
+                <td className="td-title"><span className="skeleton" style={{ width: 90 + (i % 3) * 20 }} /></td>
+                <td className="td-difficulty"><span className="skeleton" style={{ width: 52 }} /></td>
+                <td className="td-newspaper"><span className="skeleton" style={{ width: 44 }} /></td>
+                <td className="td-date"><span className="skeleton" style={{ width: 70 }} /></td>
+                <td className="td-progress"><span className="skeleton" style={{ width: 64 }} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     );
   }
@@ -277,7 +293,7 @@ function EmptyLibrary({ sync }: { sync: PuzzleSyncState }) {
 
 export function HomePage() {
   const { puzzles, sync } = usePuzzleLibrary();
-  const { syncVersion } = useAuth();
+  const { syncVersion, progressReady } = useAuth();
   const [query, setQuery] = useState<ListQuery>(() => parseListQuery(window.location.hash));
   const listTopRef = useRef<HTMLDivElement>(null);
 
@@ -307,6 +323,9 @@ export function HomePage() {
       .sort((a, b) => playedAt(b.id) - playedAt(a.id) || compareIds(b, a))
       .slice(0, 3);
   }, [puzzles, progressMap]);
+  // Slide the strip open only when it turns up after the page was shown (e.g. after the cloud
+  // check), not on every visit to the home page.
+  const [animateContinue] = useState(() => continueList.length === 0);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const page = Math.min(query.page, pageCount);
@@ -339,23 +358,28 @@ export function HomePage() {
       <AppPromoCard />
 
       {continueList.length > 0 && (
-        <section className="continue-strip" aria-labelledby="continue-title">
-          <h2 id="continue-title">ادامهٔ حل</h2>
-          <div className="continue-list">
-            {continueList.map((puzzle) => (
-              <button
-                key={puzzle.id}
-                type="button"
-                className="continue-card"
-                onClick={() => openPuzzle(puzzle.id)}
-              >
-                <span className="continue-card-head">
-                  <span className="puzzle-title">{puzzle.title}</span>
-                  <DifficultyBadge difficulty={puzzle.difficulty} />
-                </span>
-                <ProgressBar percent={progressMap[puzzle.id]?.percent ?? 0} />
-              </button>
-            ))}
+        <section
+          className={`continue-strip${animateContinue ? " continue-strip-in" : ""}`}
+          aria-labelledby="continue-title"
+        >
+          <div className="continue-strip-inner">
+            <h2 id="continue-title">ادامهٔ حل</h2>
+            <div className="continue-list">
+              {continueList.map((puzzle) => (
+                <button
+                  key={puzzle.id}
+                  type="button"
+                  className="continue-card"
+                  onClick={() => openPuzzle(puzzle.id)}
+                >
+                  <span className="continue-card-head">
+                    <span className="puzzle-title">{puzzle.title}</span>
+                    <DifficultyBadge difficulty={puzzle.difficulty} />
+                  </span>
+                  <ProgressBar percent={progressMap[puzzle.id]?.percent ?? 0} />
+                </button>
+              ))}
+            </div>
           </div>
         </section>
       )}
@@ -417,6 +441,11 @@ export function HomePage() {
               {fa(filtered.length)} جدول
               {pageCount > 1 && ` · صفحهٔ ${fa(page)} از ${fa(pageCount)}`}
             </span>
+            {!progressReady && (
+              <span className="list-syncing shimmer-text" role="status">
+                در حال همگام‌سازی پیشرفت…
+              </span>
+            )}
             {hasFilters && (
               <button
                 type="button"
@@ -449,22 +478,14 @@ export function HomePage() {
           ) : (
             <div className="puzzle-table-wrapper">
               <table className="puzzle-table" aria-label="فهرست جدول‌ها">
-                <thead>
-                  <tr>
-                    <th className="th-id">شناسه</th>
-                    <th>عنوان</th>
-                    <th>سطح</th>
-                    <th>روزنامه</th>
-                    <th className="th-date">تاریخ</th>
-                    <th>پیشرفت</th>
-                  </tr>
-                </thead>
+                <PuzzleTableHead />
                 <tbody>
                   {paginated.map((puzzle) => (
                     <PuzzleRow
                       key={puzzle.id}
                       puzzle={puzzle}
                       progress={progressMap[puzzle.id]}
+                      progressPending={!progressReady && !progressMap[puzzle.id]}
                       onClick={() => openPuzzle(puzzle.id)}
                     />
                   ))}
@@ -535,13 +556,31 @@ export function HomePage() {
   );
 }
 
+function PuzzleTableHead() {
+  return (
+    <thead>
+      <tr>
+        <th className="th-id">شناسه</th>
+        <th>عنوان</th>
+        <th>سطح</th>
+        <th>روزنامه</th>
+        <th className="th-date">تاریخ</th>
+        <th>پیشرفت</th>
+      </tr>
+    </thead>
+  );
+}
+
 function PuzzleRow({
   puzzle,
   progress,
+  progressPending,
   onClick,
 }: {
   puzzle: PuzzleSummary;
   progress: ProgressInfo | undefined;
+  // The cloud progress check is still running and this device knows nothing about the puzzle.
+  progressPending: boolean;
   onClick: () => void;
 }) {
   const pct = progress?.percent ?? 0;
@@ -575,6 +614,8 @@ function PuzzleRow({
           <span className="badge badge-done">تکمیل شد</span>
         ) : pct > 0 ? (
           <ProgressBar percent={pct} />
+        ) : progressPending ? (
+          <span className="skeleton" style={{ width: 64 }} aria-label="در حال دریافت پیشرفت" />
         ) : (
           <span className="progress-empty">شروع نشده</span>
         )}
