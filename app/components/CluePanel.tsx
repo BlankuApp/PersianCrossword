@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, Delete, EllipsisVertical, Flag, Pencil, Search, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Delete, EllipsisVertical, Flag, Pencil, Search, WandSparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizePersianText, splitPersianGraphemes, type Coord, type Direction, type Slot } from "../../src/index";
 import { buildLetterTray } from "../crosswordUi";
@@ -15,6 +15,7 @@ interface ActiveClueProps {
   readonly isDebugMode?: boolean;
   readonly onSaveClue?: (slot: Slot, newClue: string, newAnswer?: readonly string[]) => Promise<void>;
   readonly onReportClue?: (slot: Slot) => void;
+  readonly onFillAnswer?: (slot: Slot) => void;
   readonly checkMode?: boolean;
   readonly getSolutionValue?: (coord: Coord) => string | undefined;
 }
@@ -27,6 +28,7 @@ interface ClueBlockProps {
   readonly isDebugMode?: boolean | undefined;
   readonly onSaveClue?: ((slot: Slot, newClue: string, newAnswer?: readonly string[]) => Promise<void>) | undefined;
   readonly onReportClue?: ((slot: Slot) => void) | undefined;
+  readonly onFillAnswer?: ((slot: Slot) => void) | undefined;
   readonly checkMode?: boolean | undefined;
   readonly getSolutionValue?: ((coord: Coord) => string | undefined) | undefined;
 }
@@ -69,6 +71,7 @@ export function ActiveClue({
   isDebugMode,
   onSaveClue,
   onReportClue,
+  onFillAnswer,
   checkMode,
   getSolutionValue,
 }: ActiveClueProps) {
@@ -92,6 +95,7 @@ export function ActiveClue({
           isDebugMode={isDebugMode}
           onSaveClue={onSaveClue}
           onReportClue={onReportClue}
+          onFillAnswer={onFillAnswer}
           checkMode={checkMode}
           getSolutionValue={getSolutionValue}
         />
@@ -106,6 +110,7 @@ export function ActiveClue({
           isDebugMode={isDebugMode}
           onSaveClue={onSaveClue}
           onReportClue={onReportClue}
+          onFillAnswer={onFillAnswer}
           checkMode={checkMode}
           getSolutionValue={getSolutionValue}
         />
@@ -123,6 +128,7 @@ function ClueBlock({
   isDebugMode,
   onSaveClue,
   onReportClue,
+  onFillAnswer,
   checkMode,
   getSolutionValue,
 }: ClueBlockProps) {
@@ -330,6 +336,7 @@ function ClueBlock({
             {!isSolved ? <button type="button" onClick={() => { handleGoogleSearch(); setMenuOpen(false); }}><Search size={18} aria-hidden="true" /><span>جستجو در گوگل</span></button> : null}
             {isSolved ? <button type="button" onClick={() => { window.open(`https://vajehyab.com/?q=${encodeURIComponent(aiLetters.join(""))}&d=`, "_blank", "noopener,noreferrer"); setMenuOpen(false); }}><Search size={18} aria-hidden="true" /><span>جستجو در واژه‌یاب</span></button> : null}
             <ClueAiButton clue={slot.clue} isSolved={isSolved} cellValues={aiLetters} answer={aiLetters.join("")} trayLetters={trayTiles.map((t) => t.letter)} onStart={() => setMenuOpen(false)} />
+            {onFillAnswer && !isAnswered && slot.cells.every((c) => getSolutionValue?.(c)) ? <button type="button" onClick={() => { setMenuOpen(false); onFillAnswer(slot); }}><WandSparkles size={18} aria-hidden="true" /><span>جایگذاری پاسخ</span></button> : null}
             {onReportClue ? <button type="button" aria-label="گزارش خطای این پرسش" onClick={() => { setMenuOpen(false); onReportClue(slot); }}><Flag size={18} aria-hidden="true" /><span>گزارش خطای پرسش</span></button> : null}
             {isDebugMode ? <button type="button" title="ویرایش متن پرسش (دیباگ)" onClick={() => { setMenuOpen(false); openEditModal(); }}><Pencil size={18} aria-hidden="true" /><span>ویرایش پرسش</span></button> : null}
           </div>
