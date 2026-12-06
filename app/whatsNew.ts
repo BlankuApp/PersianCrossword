@@ -34,6 +34,11 @@ export function markWhatsNewSeen(): string {
 // Newest first.
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    date: "2026-12-06",
+    title: "جایگذاری پاسخ یک کلمه",
+    body: "اگر در کلمه‌ای گیر کردید، روی سه‌نقطهٔ کنار پرسش بزنید و «جایگذاری پاسخ» را انتخاب کنید تا پاسخ درست همان کلمه در جدول نوشته شود.",
+  },
+  {
     date: "2026-11-02",
     title: "منوی تازهٔ حساب کاربری",
     body:

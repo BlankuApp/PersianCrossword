@@ -408,6 +408,13 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     saveEdit(nextState);
   }
 
+  function fillSlot(slot: Slot): void {
+    if (!puzzle || !solutionState) return;
+    const nextState = createState(puzzle, savedState);
+    for (const coord of slot.cells) nextState.setCell(coord, solutionState.getCell(coord) ?? null);
+    saveEdit(nextState);
+  }
+
   function backspaceCell(): void {
     if (!puzzle || !selection) return;
     const currentValue = crosswordState?.getCell(selection.coord);
@@ -901,6 +908,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
                 isDebugMode={isDebugMode}
                 onSaveClue={handleSaveClue}
                 onReportClue={openClueReport}
+                onFillAnswer={fillSlot}
                 checkMode={checkMode}
                 getSolutionValue={(c) => solutionState?.getCell(c)}
               />
