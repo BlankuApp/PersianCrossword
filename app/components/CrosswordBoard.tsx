@@ -1,11 +1,3 @@
-import { Avatar, Style } from "@dicebear/core";
-import blobs from "@dicebear/styles/blobs.json";
-import initialFace from "@dicebear/styles/initial-face.json";
-import lineFace from "@dicebear/styles/line-face.json";
-import loops from "@dicebear/styles/loops.json";
-import planets from "@dicebear/styles/planets.json";
-import shapes from "@dicebear/styles/shapes.json";
-import thumbs from "@dicebear/styles/thumbs.json";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   cellKey,
@@ -15,13 +7,9 @@ import {
   type Coord,
   type CrosswordState,
 } from "../../src/index";
+import { blockIconSet } from "../blockIcons";
 import { sameCoord, slotCellKeys, type Selection } from "../crosswordUi";
 import { LetterGlyph } from "./LetterGlyph";
-
-// DiceBear styles that render as a filled square — one is picked at random per mount,
-// so every visit to a puzzle dresses its block cells differently. Generated locally
-// (no network), so blocks appear with the board and work offline.
-const BLOCK_STYLES = [blobs, initialFace, loops, shapes, lineFace, thumbs, planets];
 
 // Check-mode colors ripple out from the selected cell: each ring waits this much longer.
 const RIPPLE_STEP_MS = 20;
@@ -70,20 +58,17 @@ export function CrosswordBoard({
   checkMode,
   solutionState,
 }: CrosswordBoardProps) {
-  const [blockStyle] = useState(
-    () => new Style(BLOCK_STYLES[Math.floor(Math.random() * BLOCK_STYLES.length)]!),
-  );
+  const [iconSet] = useState(blockIconSet);
   const blockIcons = useMemo(() => {
     const icons = new Map<string, string>();
     for (let row = 0; row < puzzle.size.rows; row++) {
       for (let col = 0; col < puzzle.size.cols; col++) {
         if (!puzzle.isBlock({ row, col })) continue;
-        const avatar = new Avatar(blockStyle, { seed: `${row}-${col}`, animationVariant: "slow" });
-        icons.set(cellKey({ row, col }), avatar.toDataUri());
+        icons.set(cellKey({ row, col }), iconSet[Math.floor(Math.random() * iconSet.length)]!);
       }
     }
     return icons;
-  }, [blockStyle, puzzle]);
+  }, [iconSet, puzzle]);
 
   // Rings of distance from the selected cell; drives the check-mode color ripple (CSS --ripple).
   function rippleRing(coord: Coord): number | undefined {
