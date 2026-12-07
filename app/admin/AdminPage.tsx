@@ -11,6 +11,7 @@ import { createDraft, deleteDraft, publishDraft, publishProblems, saveDraftMeta,
 import { planImport, type ImportFile, type ImportPlan } from "./importPlan";
 import { useDrafts } from "./useDrafts";
 import { PhotoImportSection } from "./PhotoImportSection";
+import { JsonImportSection } from "./JsonImportSection";
 import { PublishConfirmDialog } from "./PublishConfirmDialog";
 import { StatsSection } from "./StatsSection";
 import { toPersianDigits } from "../persianNumbers";
@@ -105,7 +106,11 @@ function AdminContent() {
         <PhotoImportSection takenIds={takenIds} />
       </div>
       <div role="tabpanel" id="admin-panel-json" aria-labelledby="admin-tab-json" hidden={tab !== "json"} tabIndex={0}>
-        <ImportSection takenIds={importTakenIds} />
+        <JsonImportSection takenIds={importTakenIds} />
+        <details className="json-batch">
+          <summary>چند جدول با هم؟ (فایل‌های JSON و تصویر با نام‌های هماهنگ)</summary>
+          <ImportSection takenIds={importTakenIds} />
+        </details>
       </div>
       <div role="tabpanel" id="admin-panel-stats" aria-labelledby="admin-tab-stats" hidden={tab !== "stats"} tabIndex={0}>
         {statsOpened ? <StatsSection /> : null}
@@ -242,7 +247,7 @@ function ImportSection({ takenIds }: { takenIds: ReadonlySet<string> }) {
 
   return (
     <section className="admin-section" aria-labelledby="admin-import-title">
-      <h2 id="admin-import-title">افزودن جدول با JSON</h2>
+      <h2 id="admin-import-title">افزودن چند جدول با هم</h2>
       <p className="admin-note">
         فایل JSON جدول‌ها را همراه تصویرهایشان انتخاب کنید: تصویر پاسخ با همان نام فایل و پسوند png، و تصویر منبع با نامی
         که در sourceFile آمده است. هر جدول به‌صورت پیش‌نویس ساخته می‌شود تا آن را حل، اصلاح و منتشر کنید.

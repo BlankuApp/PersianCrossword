@@ -144,6 +144,27 @@ describe("draft metadata and publishing", () => {
     await waitFor(() => expect(createDraftMock).toHaveBeenCalledWith(expect.objectContaining({ id: "8050", images: expect.any(Array) })));
   });
 
+  it("imports one JSON with a preview, a fallback id and editable metadata", async () => {
+    render(<AdminPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "افزودن با JSON" }));
+    // Stored rows run RTL (see the batch import test above).
+    const json = { version: 3, clues: draft.json.clues, grid: draft.json.grid.map((row) => [...row].reverse()) };
+    const file = new File([JSON.stringify(json)], "9001.json", { type: "application/json" });
+    Object.defineProperty(file, "text", { value: async () => JSON.stringify(json) });
+    fireEvent.change(screen.getByLabelText("انتخاب فایل JSON"), { target: { files: [file] } });
+    // The id comes from the file name, and the answer grid is shown for checking.
+    await userEvent.click(await screen.findByRole("tab", { name: /جدول پاسخ و تصویر آن/ }));
+    expect(await screen.findByRole("group", { name: "خانه‌های جدول پاسخ" })).toBeInTheDocument();
+    const panel = within(document.getElementById("admin-panel-json")!);
+    expect(panel.getByLabelText("شناسهٔ جدول")).toHaveValue("۹۰۰۱");
+    fireEvent.change(panel.getByLabelText("عنوان"), { target: { value: "جدول JSON" } });
+    const create = panel.getByRole("button", { name: "ساخت پیش‌نویس" });
+    expect(create).toBeEnabled();
+    await userEvent.click(create);
+    await waitFor(() => expect(createDraftMock).toHaveBeenCalledWith(expect.objectContaining({ id: "9001", title: "جدول JSON", images: [] })));
+    expect(JSON.parse(createDraftMock.mock.calls.at(-1)![0].jsonText).meta).not.toHaveProperty("sourceFile");
+  });
+
   it("edits metadata in a dialog, blocks used ids and saves with the new id", async () => {
     const row = setup();
     await userEvent.click(within(row).getByRole("button", { name: "مشخصات" }));

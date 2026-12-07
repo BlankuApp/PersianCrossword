@@ -26,7 +26,7 @@ type ClueDoc = { clues: Partial<Record<Direction, Record<string, unknown>>> };
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isClueGroup = (value: unknown): value is string[] => Array.isArray(value) && value.every((c) => typeof c === "string");
 
-function readClueDoc(text: string): ClueDoc | null {
+export function readClueDoc(text: string): ClueDoc | null {
   try {
     const value: unknown = JSON.parse(text);
     if (!isRecord(value) || !isRecord(value.clues)) return null;
@@ -389,7 +389,7 @@ export function PhotoImportSection({ takenIds }: { takenIds: ReadonlySet<string>
   );
 }
 
-function StepHead({ number, id, title, state, status }: { number: number; id: string; title: string; state: StepState; status: string }) {
+export function StepHead({ number, id, title, state, status }: { number: number; id: string; title: string; state: StepState; status: string }) {
   return <div className="ai-card-head">
     <span className="ai-num" aria-hidden="true">{toPersianDigits(number)}</span>
     <h3 id={id}>{title}</h3>
@@ -397,7 +397,7 @@ function StepHead({ number, id, title, state, status }: { number: number; id: st
   </div>;
 }
 
-function CheckItem({ state, children }: { state: StepState; children: ReactNode }) {
+export function CheckItem({ state, children }: { state: StepState; children: ReactNode }) {
   return <li className={`ai-check-${state}`}>
     <span className="ai-check-icon" aria-hidden="true">{state === "done" ? <Check size={13} /> : state === "problem" ? <X size={13} /> : <Circle size={9} />}</span>
     <span>{children}<span className="ai-sr">{state === "done" ? " (درست)" : state === "problem" ? " (نیاز به اصلاح)" : " (مانده)"}</span></span>
@@ -414,7 +414,7 @@ function PaneHead({ title, view, setView, previewLabel }: { title: string; view:
   </div>;
 }
 
-function PicturePane({ image, alt, download, empty, highlight = null }: {
+export function PicturePane({ image, alt, download, empty, highlight = null }: {
   image: string | null; alt: string; download: string; empty: string;
   // The focused grid cell, as fractions of the cropped image.
   highlight?: { top: number; left: number; width: number; height: number } | null;
@@ -448,7 +448,7 @@ function EmptyResult({ text, kind, showJson }: { text: string; kind: string; sho
   </div>;
 }
 
-function ClueList({ doc, text, disabled, onEdit, showJson }: {
+export function ClueList({ doc, text, disabled, onEdit, showJson }: {
   doc: ClueDoc | null; text: string; disabled: boolean;
   onEdit: (dir: Direction, key: string, index: number, value: string) => void; showJson: () => void;
 }) {
