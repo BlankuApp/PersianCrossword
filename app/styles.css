@@ -3483,6 +3483,9 @@ select {
 .photo-grid-preview input { width: 2.2em; height: 2.2em; min-width: 0; padding: 0; border: 1px solid var(--control-border); border-radius: 0; background: #fff; color: var(--ink); text-align: center; font: inherit; }
 .photo-grid-preview input:focus { position: relative; z-index: 1; outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .photo-grid-preview .photo-grid-block { background: var(--ink); }
+.photo-grid-preview .photo-grid-missing { background: #fff4c2; }
+.json-batch { margin-top: 16px; }
+.json-batch > summary { cursor: pointer; font-weight: 600; color: var(--brand-strong); }
 .photo-coordinates input:focus-visible, .photo-coordinates select:focus-visible, .photo-result textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* AI build tab: settings summary, step bar, step cards, clue/grid tabs with the picture beside the data, sticky save bar. */

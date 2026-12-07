@@ -199,14 +199,18 @@ export function ImageCropper({ multiple, disabled, onChange, resetKey = "", show
     : boxes.map((box, index) => drawing && drag.current && "index" in drag.current && drag.current.index === index ? drawing : box);
 
   return (
-    <div className="photo-cropper" ref={root}>
+    <div className="photo-cropper" ref={root} onDragOver={(e) => { if (!disabled && e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => {
+      const image = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
+      if (disabled || !image) return;
+      e.preventDefault(); setFile(image);
+    }}>
       {settingsError ? <p className="admin-error" role="alert">{settingsError}</p> : null}
       <label className="admin-button admin-file-picker">
         انتخاب تصویر
         <input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={(e) => { const next = e.target.files?.[0]; if (next) setFile(next); e.target.value = ""; }} />
       </label>
       {typeof navigator.clipboard?.read === "function" ? <button type="button" className="admin-button" disabled={disabled} onClick={() => void pasteFromClipboard()}><ClipboardPaste size={16} aria-hidden="true" />چسباندن تصویر</button> : null}
-      {file ? <span className="admin-note">{file.name}</span> : <span className="admin-note">یا تصویر کپی‌شده را با Ctrl+V بچسبانید.</span>}
+      {file ? <span className="admin-note">{file.name}</span> : <span className="admin-note">یا تصویر را اینجا بکشید یا با Ctrl+V بچسبانید.</span>}
       {photo ? <>
         <button type="button" className="photo-open-editor" disabled={disabled} onClick={() => setEditing(true)}>
           <img src={photo.src} alt={multiple ? "تصویر پرسش‌ها" : "تصویر جدول پاسخ"} />
