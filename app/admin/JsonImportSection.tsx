@@ -30,6 +30,8 @@ export function JsonImportSection({ takenIds }: { takenIds: ReadonlySet<string> 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [savedId, setSavedId] = useState("");
+  // Bumped per loaded puzzle: remounts the croppers so one puzzle's images never ride along with the next.
+  const [puzzleKey, setPuzzleKey] = useState(0);
   const changeSource = useCallback((image: string | null) => { setSourceImage(image); setSavedId(""); }, []);
   const changeSolution = useCallback((image: string | null) => { setSolutionImage(image); setSavedId(""); }, []);
 
@@ -54,7 +56,7 @@ export function JsonImportSection({ takenIds }: { takenIds: ReadonlySet<string> 
     : idProblem ? `شناسه: ${idProblem}` : "";
 
   function load(text: string, fileName = "") {
-    setMessage(""); setSavedId("");
+    setMessage(""); setSavedId(""); setPuzzleKey((k) => k + 1);
     try {
       const value: unknown = JSON.parse(text);
       // Same fallback as the batch import (file name), else the next free number, so the id can be checked here.
@@ -159,7 +161,7 @@ export function JsonImportSection({ takenIds }: { takenIds: ReadonlySet<string> 
         <div role="tabpanel" id={`${fieldId}-panel-source`} aria-labelledby={`${fieldId}-tab-source`} className="ai-panel" hidden={tab !== "source"}>
           <div className="ai-source">
             <div className="ai-source-title"><h3>تصویر منبع</h3><AdminHelp label="تصویر منبع">تصویر روزنامه را انتخاب، رها یا جای‌گذاری کنید و دور ستون‌های پرسش کادر بکشید. برش‌ها از بالا به پایین در یک ستون چیده می‌شوند و تصویر منبع جدول می‌شوند.</AdminHelp></div>
-            <ImageCropper multiple disabled={busy} onChange={changeSource} showPreview={false} />
+            <ImageCropper key={puzzleKey} multiple disabled={busy} onChange={changeSource} showPreview={false} />
           </div>
           <div className="ai-split">
             <PicturePane image={sourceImage} alt="تصویر منبع برش‌خورده" download="clues.png" empty="تصویر منبع را انتخاب کنید و دور ستون‌های پرسش کادر بکشید." />
@@ -176,7 +178,7 @@ export function JsonImportSection({ takenIds }: { takenIds: ReadonlySet<string> 
         <div role="tabpanel" id={`${fieldId}-panel-solution`} aria-labelledby={`${fieldId}-tab-solution`} className="ai-panel" hidden={tab !== "solution"}>
           <div className="ai-source">
             <div className="ai-source-title"><h3>تصویر پاسخ</h3><AdminHelp label="تصویر پاسخ">فقط خود شبکهٔ پاسخ را بدون شماره‌های حاشیه برش بزنید تا خانهٔ انتخاب‌شده روی تصویر درست نشان داده شود.</AdminHelp></div>
-            <ImageCropper multiple={false} disabled={busy} onChange={changeSolution} showPreview={false} />
+            <ImageCropper key={puzzleKey} multiple={false} disabled={busy} onChange={changeSolution} showPreview={false} />
           </div>
           <div className="ai-split">
             <PicturePane image={solutionImage} alt="جدول پاسخ برش‌خورده" download="grid.png" empty="تصویر جدول پاسخ را انتخاب کنید و دور خود شبکه کادر بکشید."
