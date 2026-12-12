@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, Delete, EllipsisVertical, Flag, Pencil, Search, WandSparkles, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Delete, EllipsisVertical, Flag, Lightbulb, Pencil, Search, WandSparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizePersianText, splitPersianGraphemes, type Coord, type Direction, type Slot } from "../../src/index";
 import { buildLetterTray } from "../crosswordUi";
@@ -18,6 +18,8 @@ interface ActiveClueProps {
   readonly onFillAnswer?: (slot: Slot) => void;
   readonly checkMode?: boolean;
   readonly getSolutionValue?: (coord: Coord) => string | undefined;
+  readonly getRemovedHintTileIds?: (slotId: Slot["id"]) => readonly string[] | undefined;
+  readonly onRemoveHintTile?: (slotId: Slot["id"], tileId: string) => void;
 }
 interface ClueBlockProps {
   readonly slot: Slot;
@@ -31,6 +33,8 @@ interface ClueBlockProps {
   readonly onFillAnswer?: ((slot: Slot) => void) | undefined;
   readonly checkMode?: boolean | undefined;
   readonly getSolutionValue?: ((coord: Coord) => string | undefined) | undefined;
+  readonly removedHintTileIds?: readonly string[] | undefined;
+  readonly onRemoveHintTile?: ActiveClueProps["onRemoveHintTile"];
 }
 
 interface DragState {
@@ -74,6 +78,8 @@ export function ActiveClue({
   onFillAnswer,
   checkMode,
   getSolutionValue,
+  getRemovedHintTileIds,
+  onRemoveHintTile,
 }: ActiveClueProps) {
   if (!slots.across && !slots.down) {
     return (
@@ -98,6 +104,8 @@ export function ActiveClue({
           onFillAnswer={onFillAnswer}
           checkMode={checkMode}
           getSolutionValue={getSolutionValue}
+          removedHintTileIds={getRemovedHintTileIds?.(slots.across.id)}
+          onRemoveHintTile={onRemoveHintTile}
         />
       ) : null}
       {slots.down ? (
@@ -113,6 +121,8 @@ export function ActiveClue({
           onFillAnswer={onFillAnswer}
           checkMode={checkMode}
           getSolutionValue={getSolutionValue}
+          removedHintTileIds={getRemovedHintTileIds?.(slots.down.id)}
+          onRemoveHintTile={onRemoveHintTile}
         />
       ) : null}
     </section>
@@ -131,8 +141,12 @@ function ClueBlock({
   onFillAnswer,
   checkMode,
   getSolutionValue,
+  removedHintTileIds,
+  onRemoveHintTile,
 }: ClueBlockProps) {
-  const trayTiles = useMemo(() => (showTray ? buildLetterTray(slot) : []), [slot.id, showTray]);
+  const trayTiles = useMemo(() => (showTray ? buildLetterTray(slot) : []), [slot, showTray]);
+  const visibleTrayTiles = trayTiles.filter((tile) => !removedHintTileIds?.includes(tile.id));
+  const remainingDecoys = visibleTrayTiles.filter((tile) => tile.isDecoy);
   const cellValues = useMemo(
     () => slot.cells.map((c) => getCellValue?.(c)),
     [slot, getCellValue],
@@ -188,6 +202,9 @@ function ClueBlock({
   const from = targetFrom.slotId === slot.id ? targetFrom.index : 0;
   const emptyIndexes = cellValues.flatMap((v, i) => (v ? [] : [i]));
   const targetIndex = emptyIndexes.find((i) => i >= from) ?? emptyIndexes[0];
+  const firstEmptyIndex = emptyIndexes[0];
+  const hintCoord = firstEmptyIndex === undefined ? undefined : slot.cells[firstEmptyIndex];
+  const hintLetter = hintCoord ? getSolutionValue?.(hintCoord) : undefined;
 
   function placeTile(letter: string): void {
     if (targetIndex === undefined) {
@@ -210,6 +227,15 @@ function ClueBlock({
   function clearLastLetter(): void {
     const last = cellValues.map(Boolean).lastIndexOf(true);
     if (last >= 0) aimAt(last);
+  }
+
+  function giveHint(): void {
+    if (remainingDecoys.length > 0) {
+      const decoy = remainingDecoys[Math.floor(Math.random() * remainingDecoys.length)]!;
+      onRemoveHintTile?.(slot.id, decoy.id);
+      return;
+    }
+    if (hintCoord && hintLetter) onCellChange?.(hintCoord, hintLetter);
   }
 
   function startTileDrag(event: React.PointerEvent, letter: string, onTap: () => void, sourceCoord?: Coord): void {
@@ -315,6 +341,9 @@ function ClueBlock({
   const isSolved = aiLetters.every(Boolean);
   // Solved against a known answer, not merely full: only then are the tray's letters done with.
   const isAnswered = isSolved && slot.cells.every((c) => getSolutionValue?.(c));
+  const canGiveHint = !isAnswered && (remainingDecoys.length > 0
+    ? !!onRemoveHintTile
+    : !!hintLetter && !!onCellChange);
 
   return (
     <div
@@ -420,20 +449,32 @@ function ClueBlock({
               </div>
             );
           })}
-        <button
-          type="button"
-          onClick={clearLastLetter}
-          className="clue-backspace-btn"
-          title="پاک کردن حرف"
-          aria-label="پاک کردن آخرین حرف این پاسخ"
-        >
-          <Delete size={20} aria-hidden="true" />
-        </button>
+          <div className="word-cell-actions">
+            <button
+              type="button"
+              onClick={clearLastLetter}
+              className="clue-backspace-btn"
+              title="پاک کردن حرف"
+              aria-label="پاک کردن آخرین حرف این پاسخ"
+            >
+              <Delete size={20} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={giveHint}
+              disabled={!canGiveHint}
+              className="clue-hint-btn"
+              title="راهنمای این پاسخ"
+              aria-label="راهنمای این پاسخ"
+            >
+              <Lightbulb size={20} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       ) : null}
-      {showTray && !isAnswered && trayTiles.length > 0 ? (
+      {showTray && !isAnswered && visibleTrayTiles.length > 0 ? (
         <div className="letter-tray" role="group" aria-label="کاشی‌های حرف" data-no-back-gesture>
-          {trayTiles.map((tile) => (
+          {visibleTrayTiles.map((tile) => (
             <button
               key={tile.id}
               type="button"

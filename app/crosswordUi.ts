@@ -114,6 +114,7 @@ export function isTouchDevice(): boolean {
 export interface TrayTile {
   readonly id: string;
   readonly letter: string;
+  readonly isDecoy: boolean;
 }
 
 export const TRAY_DECOY_COUNT = 3;
@@ -130,12 +131,13 @@ export function buildLetterTray(slot: Slot): readonly TrayTile[] {
   const tiles: TrayTile[] = uniqueRealLetters.map((letter, i) => ({
     id: `${slot.id}:real:${i}`,
     letter,
+    isDecoy: false,
   }));
   const usedLetters = new Set(uniqueRealLetters);
   const decoyPool = shuffle(PERSIAN_LETTERS.filter((letter) => !usedLetters.has(letter)), rng);
   const decoyCount = Math.min(TRAY_DECOY_COUNT, decoyPool.length);
   for (let i = 0; i < decoyCount; i += 1) {
-    tiles.push({ id: `${slot.id}:decoy:${i}`, letter: decoyPool[i]! });
+    tiles.push({ id: `${slot.id}:decoy:${i}`, letter: decoyPool[i]!, isDecoy: true });
   }
   return shuffle(tiles, rng);
 }
