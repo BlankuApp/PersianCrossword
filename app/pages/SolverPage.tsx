@@ -160,6 +160,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   // In debug mode always use the puzzle compiled from the live edit grid.
   const activePuzzle = isDebugMode ? debugPuzzle : puzzle;
   const [savedState, setSavedState] = useState(() => loadProgress(id));
+  const [removedHintTiles, setRemovedHintTiles] = useState<ReadonlyMap<SlotId, readonly string[]>>(
+    () => new Map(),
+  );
   const [selection, setSelection] = useState<Selection | undefined>(() => {
     try {
       const slots = compilePuzzle(normalizeGridDirection(json)).slots;
@@ -245,6 +248,10 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     setShowSolution(false);
     setClueOverrides({});
   }, [id, puzzle, slotId]);
+
+  useEffect(() => {
+    setRemovedHintTiles(new Map());
+  }, [id]);
 
   // Cloud sync can update localStorage while this puzzle is open. Refresh only
   // the persisted grid data; keeping this component mounted preserves the
@@ -415,6 +422,14 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     saveEdit(nextState);
   }
 
+  function removeHintTile(clueId: SlotId, tileId: string): void {
+    setRemovedHintTiles((previous) => {
+      const removed = previous.get(clueId) ?? [];
+      if (removed.includes(tileId)) return previous;
+      return new Map(previous).set(clueId, [...removed, tileId]);
+    });
+  }
+
   function backspaceCell(): void {
     if (!puzzle || !selection) return;
     const currentValue = crosswordState?.getCell(selection.coord);
@@ -470,6 +485,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
 
   function resetProgress(): void {
     if (puzzle) saveEdit(createState(puzzle));
+    setRemovedHintTiles(new Map());
     const firstSlot = puzzle?.slots.find((slot) => slot.id === slotId) ?? puzzle?.slots[0];
     setSelection(firstSlot ? selectSlot(firstSlot) : undefined);
   }
@@ -911,6 +927,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
                 onFillAnswer={fillSlot}
                 checkMode={checkMode}
                 getSolutionValue={(c) => solutionState?.getCell(c)}
+                getRemovedHintTileIds={(clueId) => removedHintTiles.get(clueId)}
+                onRemoveHintTile={removeHintTile}
               />
             </div>
           </section>

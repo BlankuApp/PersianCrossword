@@ -1,9 +1,11 @@
+import { Lightbulb, type LucideIcon } from "lucide-react";
 import { PLAY_STORE_URL, isWebApp } from "./appPromo";
 
 export interface WhatsNewEntry {
   readonly date: string; // ISO date
   readonly title: string;
   readonly body: string;
+  readonly icon?: LucideIcon;
   readonly link?: { readonly href: string; readonly label: string };
   /** Hidden in the Android app (e.g. the Play Store announcement). */
   readonly webOnly?: boolean;
@@ -33,6 +35,14 @@ export function markWhatsNewSeen(): string {
 
 // Newest first.
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  {
+    date: "2026-12-12",
+    title: "راهنمای حل کلمه",
+    body:
+      "اگر در حل کلمه‌ای گیر کردید، روی دکمهٔ لامپ کنار دکمهٔ پاک‌کردن بزنید. هر بار یک حرف اضافه از سینی حروف حذف می‌شود. " +
+      "وقتی همهٔ حروف اضافه حذف شدند، هر بار حرف درست در اولین خانهٔ خالی قرار می‌گیرد.",
+    icon: Lightbulb,
+  },
   {
     date: "2026-12-06",
     title: "جایگذاری پاسخ یک کلمه",
