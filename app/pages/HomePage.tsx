@@ -108,12 +108,14 @@ function WhatsNewButton() {
             <div className="whats-new-list" tabIndex={0}>
               {entries.map((entry) => {
                 const isNew = entry.date > seenBeforeOpen;
+                const Icon = entry.icon;
                 return (
                   <div
                     key={`${entry.date}-${entry.title}`}
                     className={`auth-sync-info whats-new-entry${isNew ? " whats-new-entry-new" : ""}`}
                   >
                     <p className="whats-new-entry-title">
+                      {Icon && <Icon className="whats-new-entry-icon" size={16} aria-hidden="true" />}
                       {formatDate(entry.date)} — {entry.title}
                       {isNew && <span className="whats-new-tag">تازه</span>}
                     </p>

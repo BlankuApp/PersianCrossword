@@ -2201,6 +2201,11 @@ select {
   color: var(--brand);
 }
 
+.whats-new-entry-icon {
+  margin-inline-end: 4px;
+  vertical-align: middle;
+}
+
 .whats-new-entry-body {
   font-weight: 400;
   color: #514042;
