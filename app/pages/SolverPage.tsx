@@ -319,8 +319,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzle, compileError]);
 
-  // Letters are saved on the device at once; the cloud gets them after a quiet spell or
-  // when leaving the puzzle (the app going to the background is handled in AuthContext).
+  // Letters are saved on the device at once; the cloud gets them after a short quiet
+  // spell, when solved, or when leaving the puzzle (going to the background: AuthContext).
+  // An upload started while the page is closing rarely finishes, so don't leave it until then.
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
     () => () => {
@@ -334,9 +335,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     if (!puzzle) return;
     const saved = nextState.toJSON();
     setSavedState(saved);
-    recordEdit(id, saved, progressOf(puzzle, nextState));
+    const progress = progressOf(puzzle, nextState);
+    recordEdit(id, saved, progress);
     clearTimeout(pushTimerRef.current);
-    pushTimerRef.current = setTimeout(pushChanges, 30_000);
+    if (progress.status === "done") pushChanges();
+    else pushTimerRef.current = setTimeout(pushChanges, 5_000);
   }
 
   const isPuzzleSolved = useMemo(() => {
