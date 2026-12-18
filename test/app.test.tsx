@@ -26,6 +26,9 @@ vi.mock("../app/support/supportApi", async (importOriginal) => ({
   createClueReport: vi.fn(),
 }));
 
+// jsdom has no canvas to draw on.
+vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
+
 vi.mock("../app/AuthContext", () => ({
   useAuth: () => authState,
   AuthProvider: ({ children }: { children: ReactNode }) => children,
@@ -370,6 +373,42 @@ describe("Persian crossword UI", () => {
     expect(JSON.parse(window.localStorage.getItem("persian-crossword:sample-10x10-garden")!).cells).toEqual({ "0,6": "س" });
     const entry = JSON.parse(window.localStorage.getItem("persian-crossword-sync")!).entries["sample-10x10-garden"];
     expect(entry).toMatchObject({ status: "progress", dirty: true, v: 0 });
+  });
+
+  it("uploads the solving letter at once and other letters after five quiet seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pushChanges = vi.spyOn(authState, "pushChanges");
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const cells: Record<string, string> = {};
+      normalizeGridDirection(json10).grid.forEach((row, r) =>
+        row.forEach((letter, c) => {
+          if (letter) cells[`${r},${c}`] = letter;
+        }),
+      );
+      const answer = cells["0,6"]!;
+      delete cells["0,6"];
+      window.localStorage.setItem("persian-crossword:sample-10x10-garden", JSON.stringify({ cells }));
+      render(<SolverPage id="sample-10x10-garden" json={json10} />);
+
+      await user.click(screen.getByLabelText("ردیف 1 ستون 7"));
+      await user.keyboard("ژ");
+      vi.advanceTimersByTime(4_000);
+      expect(pushChanges).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1_000);
+      expect(pushChanges).toHaveBeenCalledTimes(1);
+
+      await user.click(screen.getByLabelText("ردیف 1 ستون 7"));
+      await user.keyboard(answer);
+      const entry = JSON.parse(window.localStorage.getItem("persian-crossword-sync")!).entries["sample-10x10-garden"];
+      expect(entry.status).toBe("done");
+      expect(pushChanges).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(60_000);
+      expect(pushChanges).toHaveBeenCalledTimes(2);
+    } finally {
+      pushChanges.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("preserves the selected cell when cloud sync refreshes progress", async () => {
