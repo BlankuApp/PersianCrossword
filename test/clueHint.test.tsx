@@ -158,6 +158,19 @@ describe("two-stage clue hints", () => {
     expect(onCellChange).not.toHaveBeenCalled();
   });
 
+  it("hides a real letter tile once every box needing it holds it, whoever filled them", async () => {
+    const user = userEvent.setup();
+    saveProgress("hints", { cells: { "0,3": "ب" } });
+    render(<SolverPage id="hints" json={puzzle} />);
+    for (let count = 0; count < 3; count += 1) await user.click(hint());
+    expect(tray().getByRole("button", { name: "حرف ب" })).toBeVisible();
+    await user.click(hint()); // fills 0,2 = ا, the first of two
+    expect(tray().getByRole("button", { name: "حرف ا" })).toBeVisible();
+    await user.click(hint()); // fills 0,1 = ب, the second and last
+    expect(tray().queryByRole("button", { name: "حرف ب" })).toBeNull();
+    expect(tray().getByRole("button", { name: "حرف ا" })).toBeVisible();
+  });
+
   it("starts with a full tray in a different puzzle even when slot IDs match", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<SolverPage id="hints" json={puzzle} />);

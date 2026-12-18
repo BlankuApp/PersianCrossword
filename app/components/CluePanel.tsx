@@ -145,12 +145,18 @@ function ClueBlock({
   onRemoveHintTile,
 }: ClueBlockProps) {
   const trayTiles = useMemo(() => (showTray ? buildLetterTray(slot) : []), [slot, showTray]);
-  const visibleTrayTiles = trayTiles.filter((tile) => !removedHintTileIds?.includes(tile.id));
-  const remainingDecoys = visibleTrayTiles.filter((tile) => tile.isDecoy);
   const cellValues = useMemo(
     () => slot.cells.map((c) => getCellValue?.(c)),
     [slot, getCellValue],
   );
+  // A real tile is used up once every box that needs its letter already holds it.
+  const answerLetters = slot.answer ? splitPersianGraphemes(slot.answer) : [];
+  const isUsedUp = (letter: string) =>
+    answerLetters.every((l, i) => l !== letter || normalizePersianText(cellValues[i] ?? "") === normalizePersianText(l));
+  const visibleTrayTiles = trayTiles.filter(
+    (tile) => !removedHintTileIds?.includes(tile.id) && (tile.isDecoy || !isUsedUp(tile.letter)),
+  );
+  const remainingDecoys = visibleTrayTiles.filter((tile) => tile.isDecoy);
   const correctness = useMemo(
     () =>
       slot.cells.map((coord, i) => {

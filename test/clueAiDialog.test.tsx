@@ -245,7 +245,7 @@ describe("ActiveClue tap-to-place tiles", () => {
   });
 
   it("does nothing when the row is full; ⌫ clears the row's last letter", () => {
-    const onCellChange = renderTray(["ش", "ک", "ن"]);
+    const onCellChange = renderTray(["ش", "گ", "ن"]); // ک is still needed, so its tile stays
     fireEvent.click(screen.getByRole("button", { name: "حرف ک" }));
     expect(onCellChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "پاک کردن آخرین حرف این پاسخ" }));
