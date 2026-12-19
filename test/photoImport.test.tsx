@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boxFromPoints, composeCrops, extractedClues, extractedGrid, photoPuzzle, reviewClues, stackLayout } from "../app/admin/photoImport";
 import { ImageCropper } from "../app/admin/ImageCropper";
 
-const { extract, createDraft } = vi.hoisted(() => ({ extract: vi.fn(), createDraft: vi.fn() }));
+const { extract, createDraft, renderPdf } = vi.hoisted(() => ({ renderPdf: vi.fn(), extract: vi.fn(), createDraft: vi.fn() }));
 vi.mock("../app/admin/openRouterPhoto", async (original) => ({ ...await original<typeof import("../app/admin/openRouterPhoto")>(), extractOpenRouterPhoto: extract }));
 vi.mock("../app/admin/adminApi", () => ({ createDraft, PuzzleIdTakenError: class extends Error {}, DraftUploadError: class extends Error { constructor(readonly id: string, cause: unknown) { super(String(cause)); } } }));
 import { DraftUploadError, PuzzleIdTakenError } from "../app/admin/adminApi";
+vi.mock("../app/admin/pdfPage", async (original) => ({ ...await original<typeof import("../app/admin/pdfPage")>(), renderPdfPage: renderPdf }));
+import { pdfScale } from "../app/admin/pdfPage";
 import { PhotoImportSection } from "../app/admin/PhotoImportSection";
 import { loadOpenRouterKey, saveOpenRouterKey } from "../app/progress";
 import { ADMIN_SETTINGS_KEY, loadPhotoSettings, loadCropSettings, saveAdminSettings } from "../app/admin/adminSettings";
@@ -444,6 +446,31 @@ describe("photo import", () => {
     fireEvent.pointerDown(surface, { clientX: 1, clientY: 1, button: 0 });
     fireEvent.pointerUp(surface, { clientX: 59, clientY: 39 });
     expect(view.container.querySelectorAll(".photo-crop-list li")).toHaveLength(1);
+  });
+
+  it("turns a chosen PDF page into the photo to crop and reports a broken PDF", async () => {
+    renderPdf.mockResolvedValue({ image: new Blob(["page"], { type: "image/png" }), pages: 2 });
+    const view = render(<ImageCropper multiple disabled={false} onChange={vi.fn()} />);
+    const pdf = new File(["%PDF"], "7389.pdf", { type: "application/pdf" });
+    fireEvent.change(view.container.querySelector("input[type=file]")!, { target: { files: [pdf] } });
+    expect(screen.getByRole("status")).toHaveTextContent("در حال تبدیل PDF");
+    const pages = await screen.findByRole("combobox", { name: /صفحهٔ PDF/ });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    act(() => loadedImages.at(-1)!.onload!(new Event("load")));
+    expect(screen.getByRole("button", { name: /ویرایش برش‌ها در صفحهٔ بزرگ/ })).toBeInTheDocument();
+    renderPdf.mockRejectedValue(new Error("bad"));
+    await userEvent.selectOptions(pages, "2");
+    expect(renderPdf.mock.calls).toEqual([[pdf, 1], [pdf, 2]]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("تبدیل PDF");
+    expect(screen.queryByRole("button", { name: /ویرایش برش‌ها در صفحهٔ بزرگ/ })).not.toBeInTheDocument();
+  });
+
+  it("renders PDF pages at 300 DPI or sharper, at a scan's own resolution, within the photo limit", () => {
+    const pixels = (w: number, h: number, scan = 0) => Math.round(w * h * pdfScale(w, h, scan) ** 2);
+    expect(pixels(466, 663)).toBe(12_000_000); // small page: as sharp as one whole-page crop allows
+    expect(pdfScale(992, 1417, 0)).toBeCloseTo(300 / 72); // 35x50 cm newspaper page
+    expect(pixels(595, 842, 4960 * 7016)).toBe(4960 * 7016); // 600 DPI A4 scan keeps its pixels
+    expect(pixels(992, 1417, 90_000_000)).toBe(40_000_000);
   });
 
   it("zooms, moves and resizes crops in the fullscreen dialog and keeps them after closing", async () => {
