@@ -3,6 +3,8 @@ import { validateStoredPuzzleJson } from "./puzzleValidation";
 
 export interface CropBox { x: number; y: number; width: number; height: number }
 export const MAX_CROP_BYTES = 5 * 1024 * 1024;
+export const MAX_CROP_PIXELS = 12_000_000;
+export const MAX_PHOTO_PIXELS = 40_000_000;
 
 export function boxFromPoints(a: { x: number; y: number }, b: { x: number; y: number }, width: number, height: number): CropBox {
   const x1 = Math.max(0, Math.min(width, Math.round(a.x))), y1 = Math.max(0, Math.min(height, Math.round(a.y)));
@@ -21,7 +23,7 @@ export function stackLayout(boxes: readonly CropBox[]): { width: number; height:
     height += b.height;
     return next;
   });
-  if (width > 16000 || height > 16000 || width * height > 12_000_000) throw new Error("تصویر برش‌خورده خیلی بزرگ است؛ کادرها را کوچک‌تر کنید.");
+  if (width > 16000 || height > 16000 || width * height > MAX_CROP_PIXELS) throw new Error("تصویر برش‌خورده خیلی بزرگ است؛ کادرها را کوچک‌تر کنید.");
   return { width, height, boxes: placed };
 }
 

@@ -3,13 +3,17 @@ import { Check, ClipboardPaste, Hand, Move, Scan, X, ZoomIn, ZoomOut } from "luc
 import { AdminHelp } from "./AdminHelp";
 import { PersianNumberInput } from "../components/PersianNumberInput";
 import { toPersianDigits } from "../persianNumbers";
-import { boxFromPoints, composeCrops, type CropBox } from "./photoImport";
+import { boxFromPoints, composeCrops, MAX_PHOTO_PIXELS, type CropBox } from "./photoImport";
+import { renderPdfPage } from "./pdfPage";
 import { loadCropSettings, saveAdminSettings, type CropMode } from "./adminSettings";
 
 type Drag = { x: number; y: number; pointerId: number } & (
   { mode: "draw" } | { mode: "pan"; left: number; top: number; clientX: number; clientY: number }
   | { mode: "move" | "resize"; index: number; box: CropBox }
 );
+
+const isPdf = (file: File) => file.type === "application/pdf";
+const isSource = (file: File) => file.type.startsWith("image/") || isPdf(file);
 
 export function ImageCropper({ multiple, disabled, onChange, resetKey = "", showPreview = true }: {
   multiple: boolean; disabled: boolean; onChange: (image: string | null) => void; resetKey?: string;
@@ -19,6 +23,9 @@ export function ImageCropper({ multiple, disabled, onChange, resetKey = "", show
   const id = useId();
   const [initial] = useState(() => loadCropSettings(multiple));
   const [file, setFile] = useState<File | null>(null);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [converting, setConverting] = useState(false);
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
   const [boxes, setBoxes] = useState<CropBox[]>([]);
   const [drawing, setDrawing] = useState<CropBox | null>(null);
@@ -39,6 +46,8 @@ export function ImageCropper({ multiple, disabled, onChange, resetKey = "", show
     setSettingsError(saved ? "" : "ذخیرهٔ تنظیمات ابزار برش در این مرورگر ممکن نیست.");
   }, [multiple, zoom, mode]);
 
+  function choose(next: File) { setFile(next); setPage(1); setPages(1); }
+
   useEffect(() => { setBoxes([]); setDrawing(null); setActive(0); drag.current = null; }, [resetKey]);
   useEffect(() => {
     const modal = dialog.current;
@@ -58,32 +67,38 @@ export function ImageCropper({ multiple, disabled, onChange, resetKey = "", show
     if (disabled || editing) return;
     function paste(e: ClipboardEvent) {
       if (!root.current || root.current.closest("[hidden]")) return;
-      const image = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith("image/"));
+      const image = Array.from(e.clipboardData?.files ?? []).find(isSource);
       if (!image) return;
-      e.preventDefault(); setFile(image);
+      e.preventDefault(); choose(image);
     }
     document.addEventListener("paste", paste);
     return () => document.removeEventListener("paste", paste);
   }, [disabled, editing]);
 
   useEffect(() => {
-    setPhoto(null); setBoxes([]); setDrawing(null); setError(""); setEditing(false); setActive(0); drag.current = null;
+    setPhoto(null); setBoxes([]); setDrawing(null); setError(""); setEditing(false); setActive(0); setConverting(false); drag.current = null;
     if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
-      setError("تصویر PNG، JPG یا WebP تا ۲۰ مگابایت انتخاب کنید."); return;
+    if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
+      setError("تصویر PNG، JPG یا WebP یا فایل PDF تا ۲۰ مگابایت انتخاب کنید."); return;
     }
-    const url = URL.createObjectURL(file);
     const image = new Image();
-    let cancelled = false;
+    let cancelled = false, url = "";
+    const show = (source: Blob) => { url = URL.createObjectURL(source); image.src = url; };
     image.onload = () => {
       if (cancelled) return;
-      if (image.naturalWidth * image.naturalHeight > 40_000_000) { setError("ابعاد تصویر خیلی بزرگ است."); return; }
+      if (image.naturalWidth * image.naturalHeight > MAX_PHOTO_PIXELS) { setError("ابعاد تصویر خیلی بزرگ است."); return; }
       setPhoto(image);
     };
     image.onerror = () => { if (!cancelled) setError("خواندن تصویر انجام نشد؛ فایل دیگری انتخاب کنید."); };
-    image.src = url;
-    return () => { cancelled = true; URL.revokeObjectURL(url); };
-  }, [file]);
+    if (isPdf(file)) {
+      setConverting(true);
+      renderPdfPage(file, page).then((result) => {
+        if (cancelled) return;
+        setConverting(false); setPages(result.pages); show(result.image);
+      }, () => { if (!cancelled) { setConverting(false); setError("تبدیل PDF به تصویر انجام نشد؛ فایل باید سالم و بدون رمز باشد."); } });
+    } else show(file);
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+  }, [file, page]);
 
   useEffect(() => {
     setPreview(null); onChange(null);
@@ -179,7 +194,7 @@ export function ImageCropper({ multiple, disabled, onChange, resetKey = "", show
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith("image/"));
         if (!type) continue;
-        setFile(new File([await item.getType(type)], `clipboard.${type.slice(6)}`, { type }));
+        choose(new File([await item.getType(type)], `clipboard.${type.slice(6)}`, { type }));
         return;
       }
       setError("در کلیپ‌بورد تصویری نیست؛ ابتدا تصویر را کپی کنید.");
@@ -200,17 +215,21 @@ export function ImageCropper({ multiple, disabled, onChange, resetKey = "", show
 
   return (
     <div className="photo-cropper" ref={root} onDragOver={(e) => { if (!disabled && e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => {
-      const image = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
+      const image = Array.from(e.dataTransfer.files).find(isSource);
       if (disabled || !image) return;
-      e.preventDefault(); setFile(image);
+      e.preventDefault(); choose(image);
     }}>
       {settingsError ? <p className="admin-error" role="alert">{settingsError}</p> : null}
       <label className="admin-button admin-file-picker">
-        انتخاب تصویر
-        <input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={(e) => { const next = e.target.files?.[0]; if (next) setFile(next); e.target.value = ""; }} />
+        انتخاب تصویر یا PDF
+        <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={disabled} onChange={(e) => { const next = e.target.files?.[0]; if (next) choose(next); e.target.value = ""; }} />
       </label>
       {typeof navigator.clipboard?.read === "function" ? <button type="button" className="admin-button" disabled={disabled} onClick={() => void pasteFromClipboard()}><ClipboardPaste size={16} aria-hidden="true" />چسباندن تصویر</button> : null}
-      {file ? <span className="admin-note">{file.name}</span> : <span className="admin-note">یا تصویر را اینجا بکشید یا با Ctrl+V بچسبانید.</span>}
+      {file ? <span className="admin-note">{file.name}</span> : <span className="admin-note">یا تصویر یا PDF را اینجا بکشید یا با Ctrl+V بچسبانید.</span>}
+      {pages > 1 ? <label className="admin-note">صفحهٔ PDF <select value={page} disabled={disabled} onChange={(e) => setPage(Number(e.target.value))}>
+        {Array.from({ length: pages }, (_, i) => <option key={i} value={i + 1}>{toPersianDigits(i + 1)}</option>)}
+      </select></label> : null}
+      {converting ? <p className="admin-note" role="status">در حال تبدیل PDF به تصویر…</p> : null}
       {photo ? <>
         <button type="button" className="photo-open-editor" disabled={disabled} onClick={() => setEditing(true)}>
           <img src={photo.src} alt={multiple ? "تصویر پرسش‌ها" : "تصویر جدول پاسخ"} />
