@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowLeft, Delete, EllipsisVertical, Flag, Lightbulb, Pencil, Search, WandSparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizePersianText, splitPersianGraphemes, type Coord, type Direction, type Slot } from "../../src/index";
-import { buildLetterTray } from "../crosswordUi";
+import { buildLetterTray, type TrayTile } from "../crosswordUi";
 import { ClueAiButton } from "./ClueAiDialog";
 import { SHAKE_FRAMES } from "./CrosswordBoard";
 import { LetterGlyph } from "./LetterGlyph";
@@ -153,10 +153,9 @@ function ClueBlock({
   const answerLetters = slot.answer ? splitPersianGraphemes(slot.answer) : [];
   const isUsedUp = (letter: string) =>
     answerLetters.every((l, i) => l !== letter || normalizePersianText(cellValues[i] ?? "") === normalizePersianText(l));
-  const visibleTrayTiles = trayTiles.filter(
-    (tile) => !removedHintTileIds?.includes(tile.id) && (tile.isDecoy || !isUsedUp(tile.letter)),
-  );
-  const remainingDecoys = visibleTrayTiles.filter((tile) => tile.isDecoy);
+  const isTileDisabled = (tile: TrayTile) =>
+    tile.isDecoy ? !!removedHintTileIds?.includes(tile.id) : isUsedUp(tile.letter);
+  const remainingDecoys = trayTiles.filter((tile) => tile.isDecoy && !isTileDisabled(tile));
   const correctness = useMemo(
     () =>
       slot.cells.map((coord, i) => {
@@ -478,15 +477,17 @@ function ClueBlock({
           </div>
         </div>
       ) : null}
-      {showTray && !isAnswered && visibleTrayTiles.length > 0 ? (
+      {showTray && !isAnswered && trayTiles.length > 0 ? (
         <div className="letter-tray" role="group" aria-label="کاشی‌های حرف" data-no-back-gesture>
-          {visibleTrayTiles.map((tile) => (
+          {trayTiles.map((tile) => (
             <button
               key={tile.id}
               type="button"
               className="tray-tile"
+              disabled={isTileDisabled(tile)}
               aria-label={`حرف ${tile.letter}`}
-              onPointerDown={(e) => startTileDrag(e, tile.letter, () => placeTile(tile.letter))}
+              // Disabled buttons can still get pointer events, so the drag needs its own guard.
+              onPointerDown={isTileDisabled(tile) ? undefined : (e) => startTileDrag(e, tile.letter, () => placeTile(tile.letter))}
               // Pointer taps are handled on pointerup; this is Enter/Space (detail 0).
               onClick={(e) => { if (e.detail === 0) placeTile(tile.letter); }}
               style={{ touchAction: "none" }}
