@@ -54,7 +54,7 @@
   --active-clue-pad-h: 16px;
   --active-clue-min-h: 84px;
   --stack-gap: 12px;
-  --tray-tile-size: 2.4em;
+  --tray-tile-size: 2.1em;
   --font-h1: clamp(1.4rem, 3vw, 2rem);
   --font-h1-home: clamp(1.6rem, 3.5vw, 2.2rem);
   --index-label-font: clamp(0.52rem, 1.25vw, 0.72rem);
@@ -1126,6 +1126,12 @@ select {
   display: block;
 }
 
+/* Clue panel letters: smaller than the board's, so wide ones (ض، ش) keep clear of the border. */
+.word-cell .cell-value,
+.tray-tile .cell-value {
+  width: 90%;
+}
+
 /* WebView < 88 (unupdated Android 11 and older) has no aspect-ratio: square each cell
    with a padding spacer instead, which squares the board too. */
 @supports not (aspect-ratio: 1) {
@@ -1228,8 +1234,59 @@ select {
   transition: transform 0.1s;
 }
 
-.tray-tile:active {
+.tray-tile:enabled:active {
   transform: scale(0.9);
+}
+
+/* No longer usable: faded, then crossed out one stroke after the other.
+   Transitions, not keyframes: tiles already crossed out when a clue opens must not replay it. */
+button.tray-tile {
+  position: relative;
+  transition: transform 0.1s, background-color 0.25s, border-color 0.25s, color 0.25s;
+}
+
+button.tray-tile::before,
+button.tray-tile::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  clip-path: inset(0 0 0 100%);
+  transition: clip-path 0.18s ease-out;
+}
+
+button.tray-tile::before {
+  background: linear-gradient(to top right, transparent calc(50% - 0.75px), #b39da1 calc(50% - 0.75px), #b39da1 calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+
+button.tray-tile::after {
+  background: linear-gradient(to bottom right, transparent calc(50% - 0.75px), #b39da1 calc(50% - 0.75px), #b39da1 calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+
+.tray-tile:disabled {
+  border-color: var(--line);
+  background: #f3eced;
+  color: #b39da1;
+  cursor: default;
+}
+
+button.tray-tile:disabled::before,
+button.tray-tile:disabled::after {
+  clip-path: inset(0 0 0 0);
+}
+
+button.tray-tile:disabled::after {
+  transition-delay: 0.16s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.tray-tile,
+  button.tray-tile::before,
+  button.tray-tile::after {
+    transition: none;
+  }
 }
 
 .word-cells-row {
@@ -1445,7 +1502,7 @@ select {
     --active-clue-pad-h: 10px;
     --active-clue-min-h: 52px;
     --stack-gap: 6px;
-    --tray-tile-size: 2.3em;
+    --tray-tile-size: 2.05em;
   }
 
   .solver-layout {
@@ -1470,7 +1527,7 @@ select {
     --active-clue-pad-h: 8px;
     --active-clue-min-h: 40px;
     --stack-gap: 4px;
-    --tray-tile-size: 2.25em;
+    --tray-tile-size: 2em;
     --font-h1: clamp(1.1rem, 5.4vw, 1.45rem);
   }
 
@@ -1491,7 +1548,7 @@ select {
   }
 
   .app-header h1 {
-    line-height: 1;
+    line-height: 1.6; /* overflow: hidden cuts Vazirmatn's descenders at anything tighter */
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

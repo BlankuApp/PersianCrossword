@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActiveClue } from "../app/components/CluePanel";
@@ -43,20 +43,24 @@ function tray(text = "پدر") {
   return within(clue(text).getByRole("group", { name: "کاشی‌های حرف" }));
 }
 
+function usable(text?: string) {
+  return tray(text).getAllByRole<HTMLButtonElement>("button").filter((tile) => !tile.disabled);
+}
+
 describe("two-stage clue hints", () => {
   beforeEach(() => {
     localStorage.clear();
     saveSeenTutorial();
   });
 
-  it("removes one decoy per activation and leaves the board and real letters intact", async () => {
+  it("disables one decoy per activation and leaves the board and real letters intact", async () => {
     const user = userEvent.setup();
     saveProgress("hints", { cells: { "0,3": "ب" } });
     render(<SolverPage id="hints" json={puzzle} />);
-    expect(tray().getAllByRole("button")).toHaveLength(5);
+    expect(usable()).toHaveLength(5);
     for (const count of [4, 3, 2]) {
       await user.click(hint());
-      expect(tray().getAllByRole("button")).toHaveLength(count);
+      expect(usable()).toHaveLength(count);
       expect(tray().getByRole("button", { name: "حرف ب" })).toBeVisible();
       expect(tray().getByRole("button", { name: "حرف ا" })).toBeVisible();
       expect(loadProgress("hints").cells).toEqual({ "0,3": "ب" });
@@ -67,22 +71,22 @@ describe("two-stage clue hints", () => {
     const user = userEvent.setup();
     render(<SolverPage id="hints" json={puzzle} />);
     const vertical = "پرسش عمودی اول";
-    const verticalSize = tray(vertical).getAllByRole("button").length;
+    const verticalSize = usable(vertical).length;
 
     await user.click(hint());
     await user.click(screen.getByRole("gridcell", { name: "ردیف 2 ستون 4" }));
-    expect(tray(vertical).getAllByRole("button")).toHaveLength(verticalSize);
+    expect(usable(vertical)).toHaveLength(verticalSize);
     await user.click(hint(vertical));
     await user.click(screen.getByRole("gridcell", { name: "ردیف 1 ستون 4" }));
-    expect(tray().getAllByRole("button")).toHaveLength(4);
-    expect(tray(vertical).getAllByRole("button")).toHaveLength(verticalSize - 1);
+    expect(usable()).toHaveLength(4);
+    expect(usable(vertical)).toHaveLength(verticalSize - 1);
 
     await user.click(screen.getByRole("button", { name: "گزینه‌های بیشتر" }));
     await user.click(screen.getByRole("button", { name: "پاک کردن پاسخ‌ها" }));
     await user.click(within(screen.getByRole("dialog", { name: "تایید عملیات" }))
       .getByRole("button", { name: "تایید" }));
-    expect(tray().getAllByRole("button")).toHaveLength(5);
-    expect(tray(vertical).getAllByRole("button")).toHaveLength(verticalSize);
+    expect(usable()).toHaveLength(5);
+    expect(usable(vertical)).toHaveLength(verticalSize);
   });
 
   it("fills one cell per activation in right-to-left order and saves each letter", async () => {
@@ -95,7 +99,7 @@ describe("two-stage clue hints", () => {
     await user.tab();
     expect(hint()).toHaveFocus();
     await user.keyboard(" ");
-    expect(tray().getAllByRole("button")).toHaveLength(4);
+    expect(usable()).toHaveLength(4);
 
     await user.click(hint());
     await user.click(hint());
@@ -158,25 +162,31 @@ describe("two-stage clue hints", () => {
     expect(onCellChange).not.toHaveBeenCalled();
   });
 
-  it("hides a real letter tile once every box needing it holds it, whoever filled them", async () => {
+  it("disables a real letter tile once every box needing it holds it, whoever filled them", async () => {
     const user = userEvent.setup();
     saveProgress("hints", { cells: { "0,3": "ب" } });
     render(<SolverPage id="hints" json={puzzle} />);
     for (let count = 0; count < 3; count += 1) await user.click(hint());
-    expect(tray().getByRole("button", { name: "حرف ب" })).toBeVisible();
+    expect(tray().getByRole("button", { name: "حرف ب" })).toBeEnabled();
     await user.click(hint()); // fills 0,2 = ا, the first of two
-    expect(tray().getByRole("button", { name: "حرف ا" })).toBeVisible();
+    expect(tray().getByRole("button", { name: "حرف ا" })).toBeEnabled();
     await user.click(hint()); // fills 0,1 = ب, the second and last
-    expect(tray().queryByRole("button", { name: "حرف ب" })).toBeNull();
-    expect(tray().getByRole("button", { name: "حرف ا" })).toBeVisible();
+    expect(tray().getAllByRole("button")).toHaveLength(5); // crossed out, never removed
+    const used = tray().getByRole("button", { name: "حرف ب" });
+    expect(used).toBeDisabled();
+    const before = loadProgress("hints").cells;
+    fireEvent.pointerDown(used);
+    fireEvent.pointerUp(document);
+    expect(loadProgress("hints").cells).toEqual(before);
+    expect(tray().getByRole("button", { name: "حرف ا" })).toBeEnabled();
   });
 
   it("starts with a full tray in a different puzzle even when slot IDs match", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<SolverPage id="hints" json={puzzle} />);
     await user.click(hint());
-    expect(tray().getAllByRole("button")).toHaveLength(4);
+    expect(usable()).toHaveLength(4);
     rerender(<SolverPage id="another-puzzle" json={puzzle} />);
-    expect(tray().getAllByRole("button")).toHaveLength(5);
+    expect(usable()).toHaveLength(5);
   });
 });
