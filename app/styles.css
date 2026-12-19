@@ -795,6 +795,15 @@ select {
   object-fit: contain;
 }
 
+.solution-image p {
+  margin: 0;
+  padding: 24px;
+}
+
+.solution-view-switch button {
+  min-height: 36px;
+}
+
 .solver-layout {
   display: grid;
   grid-template-columns: minmax(320px, 680px) minmax(280px, 1fr);

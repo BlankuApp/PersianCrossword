@@ -174,6 +174,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   });
   const [showHelp, setShowHelp] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
+  const [showSolutionImage, setShowSolutionImage] = useState(false);
+  const [solutionImageFailed, setSolutionImageFailed] = useState(false);
   const [checkMode, setCheckMode] = useState(loadCheckMode);
   const [sourceCollapsed, setSourceCollapsed] = useState(true);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
@@ -299,6 +301,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [showSolution]);
+
+  function viewSolutionImage(show: boolean): void {
+    setShowSolutionImage(show);
+    setSolutionImageFailed(false);
+  }
 
   function closeSolution(): void {
     setShowSolution(false);
@@ -702,7 +709,10 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           {(solutionImageUrl || solutionState) ? (
             <button
               type="button"
-              onClick={() => setShowSolution((v) => !v)}
+              onClick={() => {
+                viewSolutionImage(false);
+                setShowSolution((v) => !v);
+              }}
               title="نمایش پاسخ جدول"
               aria-label={showSolution ? "پنهان کردن پاسخ" : "نمایش پاسخ"}
               aria-expanded={showSolution}
@@ -840,6 +850,12 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           <div className={`solution-modal${solutionState ? " solution-grid-modal" : ""}`} onClick={(e) => e.stopPropagation()}>
             <div className="solution-modal-header">
               <h2>پاسخ جدول</h2>
+              {solutionState && solutionImageUrl ? (
+                <div className="ai-segment solution-view-switch" role="group" aria-label="نوع نمایش پاسخ">
+                  <button type="button" aria-pressed={!showSolutionImage} onClick={() => viewSolutionImage(false)}>جدول پاسخ</button>
+                  <button type="button" aria-pressed={showSolutionImage} onClick={() => viewSolutionImage(true)}>تصویر روزنامه</button>
+                </div>
+              ) : null}
               <div className="solution-modal-actions">
                 <button
                   type="button"
@@ -852,7 +868,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
                 </button>
               </div>
             </div>
-            {solutionState ? (
+            {solutionState && !(showSolutionImage && solutionImageUrl) ? (
               <BoardWithLabels puzzle={activePuzzle!}>
                 <CrosswordBoard
                   boardRef={solutionBoardRef}
@@ -867,7 +883,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               </BoardWithLabels>
             ) : (
               <div className="solution-image">
-                <img src={solutionImageUrl} alt="تصویر پاسخ جدول" />
+                {solutionImageFailed ? (
+                  <p role="alert">تصویر باز نشد. اتصال اینترنت را بررسی کنید و دوباره «تصویر روزنامه» را بزنید.</p>
+                ) : (
+                  <img src={solutionImageUrl} alt="تصویر پاسخ جدول" onError={() => setSolutionImageFailed(true)} />
+                )}
               </div>
             )}
           </div>
