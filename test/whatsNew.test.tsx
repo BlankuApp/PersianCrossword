@@ -21,9 +21,8 @@ describe("WhatsNewButton", () => {
     render(<HomePage />);
 
     await user.click(screen.getByRole("button", { name: /چه خبر؟ — ۱ خبر تازه/ }));
-    const newestTitle = document.querySelector(".whats-new-entry-title");
-    expect(newestTitle).toHaveTextContent("راهنمای حل کلمه");
-    expect(newestTitle?.querySelector(".lucide-lightbulb")).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector(".whats-new-entry-title")).toHaveTextContent(WHATS_NEW[0]!.title);
+    expect(document.querySelector(".whats-new-entry-title .lucide-lightbulb")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getAllByText("تازه")).toHaveLength(1);
     expect(localStorage.getItem(SEEN_KEY)).toBe(WHATS_NEW[0]!.date);
 

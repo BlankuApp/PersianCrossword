@@ -250,6 +250,27 @@ describe("Persian crossword UI", () => {
     expect(screen.queryByRole("tablist", { name: "نوع پرسش" })).not.toBeInTheDocument();
   });
 
+  it("offers the newspaper's answer image beside the solution grid only when there is one", async () => {
+    const { rerender } = render(<SolverPage id="sample-10x10-garden" json={json10} />);
+    await userEvent.click(screen.getByRole("button", { name: "نمایش پاسخ" }));
+    expect(screen.queryByRole("button", { name: "تصویر روزنامه" })).toBeNull();
+
+    rerender(<SolverPage id="sample-10x10-garden" json={json10} solutionImageUrl="https://example.test/answer.png" />);
+    const dialog = screen.getByRole("dialog", { name: "پاسخ جدول" });
+    expect(within(dialog).queryByRole("img", { name: "تصویر پاسخ جدول" })).toBeNull();
+    const imageButton = within(dialog).getByRole("button", { name: "تصویر روزنامه" });
+    await userEvent.click(imageButton);
+    const image = within(dialog).getByRole("img", { name: "تصویر پاسخ جدول" });
+    expect(image.getAttribute("src")).toBe("https://example.test/answer.png");
+
+    fireEvent.error(image);
+    expect(within(dialog).getByRole("alert").textContent).toContain("تصویر باز نشد");
+    await userEvent.click(imageButton);
+    expect(within(dialog).getByRole("img", { name: "تصویر پاسخ جدول" })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "جدول پاسخ" }));
+    expect(within(dialog).queryByRole("img", { name: "تصویر پاسخ جدول" })).toBeNull();
+  });
+
   it.each([false, true])("shows the repository puzzle's answer in the correct physical order (draft: %s)", async (draft) => {
     const original = JSON.stringify(referencePuzzle);
     const json = referencePuzzle as CrosswordJson;
