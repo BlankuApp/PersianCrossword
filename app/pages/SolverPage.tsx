@@ -176,6 +176,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   const [showSolution, setShowSolution] = useState(false);
   const [showSolutionImage, setShowSolutionImage] = useState(false);
   const [solutionImageFailed, setSolutionImageFailed] = useState(false);
+  const [sourceImageFailed, setSourceImageFailed] = useState(false);
   const [checkMode, setCheckMode] = useState(loadCheckMode);
   const [sourceCollapsed, setSourceCollapsed] = useState(true);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
@@ -961,7 +962,10 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               <button
                 type="button"
                 className="source-panel-toggle"
-                onClick={() => setSourceCollapsed((v) => !v)}
+                onClick={() => {
+                  setSourceCollapsed((v) => !v);
+                  setSourceImageFailed(false);
+                }}
                 aria-expanded={!sourceCollapsed}
               >
                 <Image size={16} aria-hidden="true" />
@@ -974,7 +978,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               </button>
               {!sourceCollapsed && (
                 <div className="source-panel-body">
-                  <img src={sourceImageUrl} alt="تصویر منبع جدول" />
+                  {sourceImageFailed ? (
+                    <p role="alert">تصویر باز نشد. اتصال اینترنت را بررسی کنید و دوباره «منبع جدول» را باز کنید.</p>
+                  ) : (
+                    <img src={sourceImageUrl} alt="تصویر منبع جدول" onError={() => setSourceImageFailed(true)} />
+                  )}
                 </div>
               )}
             </div>

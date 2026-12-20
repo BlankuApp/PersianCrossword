@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { collection, doc, documentId, getDoc, getDocs, query, where } from "firebase/firestore";
 import type { CrosswordJson } from "../src/index";
 import { refreshProgress } from "./cloudProgress";
@@ -87,6 +88,45 @@ async function fetchPacks(ids: readonly string[]): Promise<Record<string, Stored
   return result;
 }
 
+// When this device's puzzles were last known to be current: the last successful check, or the
+// build time of the seed it loaded. Storage can be unavailable; then every seed counts as newer.
+const SYNCED_AT_KEY = "persian-crossword-catalog-synced-at";
+
+function syncedAt(): number {
+  try {
+    return Number(window.localStorage.getItem(SYNCED_AT_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function setSyncedAt(time: number): void {
+  try {
+    window.localStorage.setItem(SYNCED_AT_KEY, String(time));
+  } catch {
+    // not remembered: the seed is loaded again next launch
+  }
+}
+
+// The Android app ships the puzzles published when it was built (scripts/buildPuzzleSeed.ts):
+// the pack documents as they are in Firestore, so a later check fetches only what changed since.
+// shortcut: reads the whole seed (a few MB) on every launch, split off a small builtAt file if startup gets slow.
+async function loadSeed(): Promise<{ builtAt: number; catalog: StoredCatalog } | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const data = (await (await fetch("./puzzle-seed.json")).json()) as { builtAt?: unknown; packs?: unknown } | null;
+    if (typeof data?.builtAt !== "number" || typeof data.packs !== "object" || data.packs === null) return null;
+    const packs: Record<string, StoredPack> = {};
+    for (const [id, doc] of Object.entries(data.packs)) {
+      const pack = toStoredPack(doc);
+      if (pack) packs[id] = pack;
+    }
+    return Object.keys(packs).length ? { builtAt: data.builtAt, catalog: { packs } } : null;
+  } catch {
+    return null; // a build without a seed
+  }
+}
+
 let _stored: StoredCatalog = EMPTY_STORED_CATALOG;
 
 // Returns true when the device's puzzles changed.
@@ -118,6 +158,7 @@ function check(): Promise<void> {
     try {
       await syncPuzzleCatalog();
       _lastCheck = Date.now();
+      setSyncedAt(_lastCheck);
       setPuzzleSyncState("ok");
     } catch (error) {
       const code = String((error as { code?: unknown } | null)?.code ?? "unknown");
@@ -150,6 +191,13 @@ export async function refreshPuzzleCatalog(): Promise<void> {
 // online, and when the app returns to the foreground after a while.
 export async function startPuzzleSync(): Promise<void> {
   _stored = await readStoredCatalog();
+  // An updated app that still can't reach Firebase gets the puzzles it shipped with.
+  const seed = await loadSeed();
+  if (seed && seed.builtAt > syncedAt()) {
+    _stored = seed.catalog;
+    await writeStoredCatalog(_stored);
+    setSyncedAt(seed.builtAt);
+  }
   setStoredCatalog(_stored);
   refreshProgress();
   window.addEventListener("online", () => void check());

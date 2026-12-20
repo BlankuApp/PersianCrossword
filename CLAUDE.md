@@ -10,6 +10,7 @@ npm run typecheck    # Type-check both tsconfig.json and tsconfig.app.json
 npm run puzzles:upload -- --dry-run   # Bulk-publish puzzles/ to Firebase (see "Puzzles in Firebase")
 npm run puzzles:download              # Backup / fresh copy of every published puzzle into puzzles/
 npm run admin:grant -- <email>        # Give an account the admin claim (--revoke to remove)
+npm run android:build                 # Build + offline puzzle seed + cap sync (see "Android (Capacitor)")
 ```
 
 ### Firebase Functions (AI proxy)
@@ -52,8 +53,7 @@ Deploy support rules and functions, then build and sync the Android client when 
 
 ```bash
 npx firebase-tools deploy --only firestore:rules,storage,functions
-npm run build
-npx cap sync android
+npm run android:build
 ```
 
 Keep the client and callable-functions release coordinated: the support client expects the current participant and tracked-thread response payload. The emulator rules suite is `npx firebase-tools emulators:exec --only firestore,storage,auth "npx vitest run test/supportRules.test.ts"`.
@@ -67,7 +67,7 @@ shared/       Published-puzzle layout, hashing and packing — used by both app/
 test/         Vitest tests for the core library
 functions/    Firebase Functions: askAi — Gemini proxy with per-user daily quota (Firestore aiUsage/{uid})
 puzzles/      Local working copy of the puzzles (gitignored; Firebase is the source): batches 1-50, 51-100, …
-scripts/      Node scripts (run with tsx): puzzle upload/download, admin grant
+scripts/      Node scripts (run with tsx): puzzle upload/download, Android puzzle seed, admin grant
 dist/         TS library build output (tsc)
 app-dist/     Vite app build output → deployed to GitHub Pages
 ```
@@ -111,7 +111,8 @@ admin image uploads under `puzzles/**`). Admin = custom claim `admin: true` (`np
 
 ## Puzzles in Firebase
 
-Firebase is the only source of puzzles: the repo and the app bundle hold none. `puzzles/` (and
+Firebase is the only source of puzzles: the repo and the web bundle hold none (the Android APK
+carries a copy taken at build time, see "Android (Capacitor)"). `puzzles/` (and
 `raw_data/`, original scans) are local, gitignored working copies. Layout, hashing and packing live in
 `shared/cloudPuzzles.ts`: `catalog/index` lists packs `{ [packId]: { hash, puzzles: { [id]: hash } } }`;
 `puzzlePacks/{packId}` holds up to 50 puzzles as JSON text (Firestore rejects nested arrays) with their file
@@ -148,9 +149,17 @@ Build output uploaded: `app-dist/`.
 ## Android (Capacitor)
 
 ```bash
+npm run android:build   # build + puzzle seed + cap sync; use this for every APK
 npm run build           # writes app-dist/, which capacitor.config.ts uses as webDir
-npx cap sync android    # copy app-dist/ + plugin config into android/
+npx cap sync android    # copy app-dist/ + plugin config into android/ (no seed on its own)
 ```
+`android:build` runs `scripts/buildPuzzleSeed.ts` between the two: it writes every published pack
+document (JSON only, no images) to `app-dist/puzzle-seed.json` and fails if Firebase can't be read
+(needs `GOOGLE_APPLICATION_CREDENTIALS`, like the puzzle scripts). On Android, `startPuzzleSync`
+loads the seed when it is newer than the device's last successful check (`localStorage`
+`persian-crossword-catalog-synced-at`), so a first launch or an update that can't reach Firebase
+still has puzzles; the normal check then fetches only packs changed since the build. The web
+build has no seed.
 Release builds are signed via `android/keystore.properties` (gitignored, not in repo — release
 builds are unsigned without it locally). Output APKs are named
 `persian-crossword-${version}-${buildType}.apk` (`android/app/build.gradle`).
