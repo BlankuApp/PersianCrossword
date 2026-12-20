@@ -21,6 +21,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.app.json --noEmit",
     "puzzles:upload": "tsx scripts/uploadPuzzles.ts",
     "puzzles:download": "tsx scripts/downloadPuzzles.ts",
+    "android:build": "npm run build && tsx scripts/buildPuzzleSeed.ts && cap sync android",
     "admin:grant": "tsx scripts/grantAdmin.ts"
   },
   "devDependencies": {

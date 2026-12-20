@@ -4,7 +4,7 @@ import type { CrosswordJson } from "../src/index";
 import { storedPuzzles, type StoredCatalog } from "./puzzleCatalog";
 
 // Puzzles come from Firebase (app/puzzleSync.ts), kept on the device between visits. The app
-// ships none. Unpublished drafts live apart, in the admin panel (app/admin).
+// ships none, except the Android seed (scripts/buildPuzzleSeed.ts). Unpublished drafts live apart, in the admin panel (app/admin).
 
 export interface PuzzleSummary {
   readonly id: string;
