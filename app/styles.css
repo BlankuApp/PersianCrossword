@@ -2693,33 +2693,10 @@ select {
 
 .puzzle-row {
   border-top: 1px solid #ebe8e8;
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-.puzzle-row:hover {
-  background: #f8f4f5;
-}
-
-.puzzle-row:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .puzzle-row-done {
   background: #fdf5f6;
-}
-
-.puzzle-row-done:hover {
-  background: var(--brand-soft);
-}
-
-.puzzle-row-error {
-  opacity: 0.75;
-}
-
-.puzzle-row-error:hover {
-  background: #fef6f2;
 }
 
 .td-title {
@@ -2749,8 +2726,85 @@ select {
   white-space: nowrap;
 }
 
-.td-difficulty {
+/* One button per level of an issue: icon + level, then its progress. */
+.td-levels {
+  width: 1%; /* shrink the column to its buttons */
+}
+
+.level-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.level-btn {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 136px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid #b5d6c2;
+  border-radius: 10px;
+  background: var(--success-soft);
+  color: var(--success);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.1s, box-shadow 0.1s;
+}
+
+.level-btn-special {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.level-btn:hover {
+  border-color: currentColor;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.level-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.level-btn-state {
+  display: inline-flex;
+  margin-inline-start: auto;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-btn-fill {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  height: 3px;
+  background: currentColor;
+}
+
+/* Solved: filled with the level's own colour, like the old "done" badge. */
+.level-btn.is-done {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+.level-btn-special.is-done {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.level-btn.is-error {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .difficulty-badge {
@@ -2769,9 +2823,9 @@ select {
 }
 
 .difficulty-badge-normal {
-  border-color: var(--line-strong);
-  background: #f6f0f1;
-  color: var(--down);
+  border-color: #b5d6c2;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .difficulty-badge-special {
@@ -2785,10 +2839,6 @@ select {
   color: #766a6c;
   white-space: nowrap;
   font-size: 0.9rem;
-}
-
-.td-progress {
-  min-width: 100px;
 }
 
 /* Badges */
@@ -3198,25 +3248,24 @@ select {
     scroll-snap-align: start;
   }
 
-  /* Phones: each table row becomes a two-line card (title + progress / badges + date). */
+  /* Phones: each table row becomes a two-line card (title, paper, date / level buttons). */
   .puzzle-table,
   .puzzle-table tbody {
     display: block;
   }
 
-  .puzzle-table thead,
-  .td-id {
+  .puzzle-table thead {
     display: none;
   }
 
   .puzzle-row {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "title title title progress"
-      "level paper date date";
+      "title paper date"
+      "levels levels levels";
     align-items: center;
-    gap: 6px 10px;
+    gap: 10px;
     padding: 12px 14px;
   }
 
@@ -3230,10 +3279,14 @@ select {
   }
 
   .td-title { grid-area: title; }
-  .td-difficulty { grid-area: level; }
   .td-newspaper { grid-area: paper; }
   .td-date { grid-area: date; }
-  .td-progress { grid-area: progress; min-width: 0; }
+  .td-levels { grid-area: levels; width: auto; }
+
+  .level-btn {
+    flex: 1;
+    min-height: 44px;
+  }
 
   .progress-bar-track {
     flex-basis: 48px;

@@ -28,6 +28,7 @@ import {
   DEFAULT_LIST_QUERY,
   compareIds,
   filterAndSortPuzzles,
+  groupByIssue,
   isSpecialDifficulty,
   listQueryToParams,
   pageItems,
@@ -262,12 +263,10 @@ function EmptyLibrary({ sync }: { sync: PuzzleSyncState }) {
           <tbody>
             {Array.from({ length: 8 }, (_, i) => (
               <tr key={i} className="puzzle-row skeleton-row">
-                <td className="td-id"><span className="skeleton" style={{ width: 28 }} /></td>
                 <td className="td-title"><span className="skeleton" style={{ width: 90 + (i % 3) * 20 }} /></td>
-                <td className="td-difficulty"><span className="skeleton" style={{ width: 52 }} /></td>
                 <td className="td-newspaper"><span className="skeleton" style={{ width: 44 }} /></td>
                 <td className="td-date"><span className="skeleton" style={{ width: 70 }} /></td>
-                <td className="td-progress"><span className="skeleton" style={{ width: 64 }} /></td>
+                <td className="td-levels"><span className="skeleton" style={{ width: 160 }} /></td>
               </tr>
             ))}
           </tbody>
@@ -316,6 +315,8 @@ export function HomePage() {
     () => filterAndSortPuzzles(puzzles, progressMap, query),
     [puzzles, progressMap, query],
   );
+  const issues = useMemo(() => groupByIssue(filtered), [filtered]);
+  const solved = filtered.filter((p) => progressMap[p.id]?.status === "done").length;
 
   // Unfinished puzzles, most recently played (on any device) first.
   const continueList = useMemo(() => {
@@ -329,9 +330,9 @@ export function HomePage() {
   // check), not on every visit to the home page.
   const [animateContinue] = useState(() => continueList.length === 0);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(issues.length / ITEMS_PER_PAGE));
   const page = Math.min(query.page, pageCount);
-  const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
+  const paginated = issues.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
   const hasFilters = Boolean(query.q || query.level || query.status || query.paper);
 
   // Any filter change starts again from page 1.
@@ -440,9 +441,8 @@ export function HomePage() {
 
           <div className="list-summary">
             <span aria-live="polite">
-              {fa(filtered.length)} جدول
-              {pageCount > 1 && ` · صفحهٔ ${fa(page)} از ${fa(pageCount)}`}
-            </span>
+              {fa(issues.length)} شماره · {fa(filtered.length)} جدول
+              {solved > 0 && ` · ${fa(solved)} حل‌شده`}            </span>
             {!progressReady && (
               <span className="list-syncing shimmer-text" role="status">
                 در حال همگام‌سازی پیشرفت…
@@ -482,13 +482,12 @@ export function HomePage() {
               <table className="puzzle-table" aria-label="فهرست جدول‌ها">
                 <PuzzleTableHead />
                 <tbody>
-                  {paginated.map((puzzle) => (
-                    <PuzzleRow
-                      key={puzzle.id}
-                      puzzle={puzzle}
-                      progress={progressMap[puzzle.id]}
-                      progressPending={!progressReady && !progressMap[puzzle.id]}
-                      onClick={() => openPuzzle(puzzle.id)}
+                  {paginated.map((issue) => (
+                    <IssueRow
+                      key={issue[0]?.id}
+                      issue={issue}
+                      progressMap={progressMap}
+                      progressReady={progressReady}
                     />
                   ))}
                 </tbody>
@@ -562,66 +561,91 @@ function PuzzleTableHead() {
   return (
     <thead>
       <tr>
-        <th className="th-id">شناسه</th>
         <th>عنوان</th>
-        <th>سطح</th>
         <th>روزنامه</th>
         <th className="th-date">تاریخ</th>
-        <th>پیشرفت</th>
+        <th>سطح و پیشرفت</th>
       </tr>
     </thead>
   );
 }
 
-function PuzzleRow({
+// One newspaper issue: its levels (normally normal + special) are the row's buttons.
+function IssueRow({
+  issue,
+  progressMap,
+  progressReady,
+}: {
+  issue: readonly PuzzleSummary[];
+  progressMap: Readonly<Record<string, ProgressInfo>>;
+  progressReady: boolean;
+}) {
+  const [first] = issue;
+  if (!first) return null;
+  const allDone = issue.every((p) => progressMap[p.id]?.status === "done");
+
+  return (
+    <tr className={`puzzle-row${allDone ? " puzzle-row-done" : ""}`}>
+      <td className="td-title">
+        <span className="puzzle-title">{first.title}</span>
+      </td>
+      <td className="td-newspaper">{first.newspaper || "—"}</td>
+      <td className="td-date">{formatDate(first.publishedAt)}</td>
+      <td className="td-levels">
+        <div className="level-buttons">
+          {issue.map((puzzle) => (
+            <LevelButton
+              key={puzzle.id}
+              puzzle={puzzle}
+              progress={progressMap[puzzle.id]}
+              progressPending={!progressReady && !progressMap[puzzle.id]}
+            />
+          ))}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function LevelButton({
   puzzle,
   progress,
   progressPending,
-  onClick,
 }: {
   puzzle: PuzzleSummary;
   progress: ProgressInfo | undefined;
   // The cloud progress check is still running and this device knows nothing about the puzzle.
   progressPending: boolean;
-  onClick: () => void;
 }) {
   const pct = progress?.percent ?? 0;
   const done = progress?.status === "done";
-  const hasError = Boolean(puzzle.error);
+  const special = isSpecialDifficulty(puzzle.difficulty);
+  const Icon = special ? Flame : Sprout;
+  const label = puzzle.difficulty?.trim() || "جدول";
+  const state = puzzle.error ? "خطا در داده" : done ? "تکمیل شده" : pct > 0 ? `${fa(pct)}٪` : "شروع نشده";
 
   return (
-    <tr
-      className={`puzzle-row${done ? " puzzle-row-done" : ""}${hasError ? " puzzle-row-error" : ""}`}
-      onClick={onClick}
-      tabIndex={0}
-      role="button"
-      aria-label={`باز کردن جدول ${puzzle.title} با شناسه ${puzzle.id}`}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") onClick();
-      }}
+    <button
+      type="button"
+      className={`level-btn ${special ? "level-btn-special" : "level-btn-normal"}${done ? " is-done" : ""}${puzzle.error ? " is-error" : ""}`}
+      onClick={() => openPuzzle(puzzle.id)}
+      title={puzzle.error ?? `شناسه ${puzzle.id}`}
+      aria-label={`باز کردن ${puzzle.title}، ${label}، ${state}`}
     >
-      <td className="td-id">{puzzle.id}</td>
-      <td className="td-title">
-        <span className="puzzle-title">{puzzle.title}</span>
-      </td>
-      <td className="td-difficulty">
-        <DifficultyBadge difficulty={puzzle.difficulty} />
-      </td>
-      <td className="td-newspaper">{puzzle.newspaper || "—"}</td>
-      <td className="td-date">{formatDate(puzzle.publishedAt)}</td>
-      <td className="td-progress">
-        {hasError ? (
-          <span className="badge badge-error" title={puzzle.error}>خطا در داده</span>
+      <Icon size={16} strokeWidth={2.2} aria-hidden="true" />
+      <span>{label}</span>
+      <span className="level-btn-state">
+        {puzzle.error ? (
+          "خطا"
         ) : done ? (
-          <span className="badge badge-done">تکمیل شد</span>
+          <CircleCheck size={17} strokeWidth={2.4} aria-hidden="true" />
         ) : pct > 0 ? (
-          <ProgressBar percent={pct} />
+          `${fa(pct)}٪`
         ) : progressPending ? (
-          <span className="skeleton" style={{ width: 64 }} aria-label="در حال دریافت پیشرفت" />
-        ) : (
-          <span className="progress-empty">شروع نشده</span>
-        )}
-      </td>
-    </tr>
+          <span className="skeleton" style={{ width: 26 }} />
+        ) : null}
+      </span>
+      {!done && pct > 0 && <span className="level-btn-fill" style={{ width: `${pct}%` }} />}
+    </button>
   );
 }

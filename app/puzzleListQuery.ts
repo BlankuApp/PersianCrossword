@@ -87,6 +87,20 @@ export function filterAndSortPuzzles(
   });
 }
 
+// One home-list row per newspaper issue: puzzles sharing a title and newspaper (normally a
+// normal + special pair), normal first. Issues keep the order their first puzzle has in `sorted`.
+export function groupByIssue(sorted: readonly PuzzleSummary[]): PuzzleSummary[][] {
+  const issues = new Map<string, PuzzleSummary[]>();
+  for (const p of sorted) {
+    const key = `${p.newspaper}\n${searchKey(p.title)}`;
+    const issue = issues.get(key);
+    if (issue) issue.push(p);
+    else issues.set(key, [p]);
+  }
+  const special = (p: PuzzleSummary) => Number(isSpecialDifficulty(p.difficulty));
+  return [...issues.values()].map((issue) => issue.sort((a, b) => special(a) - special(b) || compareIds(a, b)));
+}
+
 // Page buttons to show: first, last and the current page's neighbours; null marks a "…" gap.
 export function pageItems(current: number, count: number): (number | null)[] {
   const items: (number | null)[] = [];

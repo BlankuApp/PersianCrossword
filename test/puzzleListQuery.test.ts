@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_QUERY,
   filterAndSortPuzzles,
+  groupByIssue,
   listQueryToParams,
   pageItems,
   parseListQuery,
@@ -45,6 +46,15 @@ describe("puzzle list query", () => {
     expect(ids({ status: "progress" })).toEqual(["9"]);
     expect(ids({ status: "done" })).toEqual(["11"]);
     expect(ids({ paper: "جام جم" })).toEqual(["11"]);
+  });
+
+  it("groups an issue's levels into one row, normal first", () => {
+    const sorted = filterAndSortPuzzles(
+      [...puzzles, puzzle("12", "جدول 8036", "عادی")], // ASCII digits: still the same issue as "10"
+      progress,
+      DEFAULT_LIST_QUERY,
+    );
+    expect(groupByIssue(sorted).map((issue) => issue.map((p) => p.id))).toEqual([["12", "10"], ["11"], ["9"]]);
   });
 
   it("collapses page buttons around the current page", () => {
