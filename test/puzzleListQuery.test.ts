@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_QUERY,
   filterAndSortPuzzles,
+  groupByIssue,
   listQueryToParams,
   pageItems,
   parseListQuery,
@@ -28,7 +29,7 @@ const ids = (query: Partial<typeof DEFAULT_LIST_QUERY>) =>
 describe("puzzle list query", () => {
   it("round-trips through the URL and keeps defaults out of it", () => {
     expect(listQueryToParams(DEFAULT_LIST_QUERY).toString()).toBe("");
-    const query = { ...DEFAULT_LIST_QUERY, page: 3, level: "special", paper: "جام جم", q: "۸۰" } as const;
+    const query = { ...DEFAULT_LIST_QUERY, page: 3, status: "done", paper: "جام جم", q: "۸۰" } as const;
     expect(parseListQuery(`#/?${listQueryToParams(query)}`)).toEqual(query);
     expect(parseListQuery("#/?page=abc&sort=bogus&status=x")).toEqual(DEFAULT_LIST_QUERY);
   });
@@ -39,12 +40,19 @@ describe("puzzle list query", () => {
     expect(ids({ sort: "progress" })).toEqual(["11", "9", "10"]);
     expect(ids({ q: "8036" })).toEqual(["11", "10"]); // ASCII digits match Persian titles
     expect(ids({ q: "۸۰۳۵" })).toEqual(["9"]);
-    expect(ids({ level: "special" })).toEqual(["10"]);
-    expect(ids({ level: "normal" })).toEqual(["11", "9"]);
     expect(ids({ status: "new" })).toEqual(["10"]);
     expect(ids({ status: "progress" })).toEqual(["9"]);
     expect(ids({ status: "done" })).toEqual(["11"]);
     expect(ids({ paper: "جام جم" })).toEqual(["11"]);
+  });
+
+  it("groups an issue's levels into one row, normal first", () => {
+    const sorted = filterAndSortPuzzles(
+      [...puzzles, puzzle("12", "جدول 8036", "عادی")], // ASCII digits: still the same issue as "10"
+      progress,
+      DEFAULT_LIST_QUERY,
+    );
+    expect(groupByIssue(sorted).map((issue) => issue.map((p) => p.id))).toEqual([["12", "10"], ["11"], ["9"]]);
   });
 
   it("collapses page buttons around the current page", () => {

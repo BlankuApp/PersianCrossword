@@ -7,11 +7,11 @@ import {
   CircleCheck,
   Flame,
   HelpCircle,
-  Layers,
   LayoutList,
   Newspaper,
   PencilLine,
   Search,
+  SlidersHorizontal,
   Sprout,
   type LucideIcon,
 } from "lucide-react";
@@ -28,12 +28,12 @@ import {
   DEFAULT_LIST_QUERY,
   compareIds,
   filterAndSortPuzzles,
+  groupByIssue,
   isSpecialDifficulty,
   listQueryToParams,
   pageItems,
   parseListQuery,
   puzzleStatus,
-  type LevelFilter,
   type ListQuery,
   type SortKey,
   type StatusFilter,
@@ -227,12 +227,6 @@ function ChipGroup<T extends string>({
   );
 }
 
-const LEVEL_OPTIONS = [
-  ["", "همهٔ سطح‌ها", Layers],
-  ["normal", "عادی", Sprout],
-  ["special", "ویژه", Flame],
-] as const satisfies readonly (readonly [LevelFilter, string, LucideIcon])[];
-
 const STATUS_OPTIONS = [
   ["", "همه", LayoutList],
   ["new", "شروع نشده", Circle],
@@ -262,12 +256,10 @@ function EmptyLibrary({ sync }: { sync: PuzzleSyncState }) {
           <tbody>
             {Array.from({ length: 8 }, (_, i) => (
               <tr key={i} className="puzzle-row skeleton-row">
-                <td className="td-id"><span className="skeleton" style={{ width: 28 }} /></td>
                 <td className="td-title"><span className="skeleton" style={{ width: 90 + (i % 3) * 20 }} /></td>
-                <td className="td-difficulty"><span className="skeleton" style={{ width: 52 }} /></td>
                 <td className="td-newspaper"><span className="skeleton" style={{ width: 44 }} /></td>
                 <td className="td-date"><span className="skeleton" style={{ width: 70 }} /></td>
-                <td className="td-progress"><span className="skeleton" style={{ width: 64 }} /></td>
+                <td className="td-levels"><span className="skeleton" style={{ width: 160 }} /></td>
               </tr>
             ))}
           </tbody>
@@ -316,6 +308,7 @@ export function HomePage() {
     () => filterAndSortPuzzles(puzzles, progressMap, query),
     [puzzles, progressMap, query],
   );
+  const issues = useMemo(() => groupByIssue(filtered), [filtered]);
 
   // Unfinished puzzles, most recently played (on any device) first.
   const continueList = useMemo(() => {
@@ -329,10 +322,12 @@ export function HomePage() {
   // check), not on every visit to the home page.
   const [animateContinue] = useState(() => continueList.length === 0);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(issues.length / ITEMS_PER_PAGE));
   const page = Math.min(query.page, pageCount);
-  const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
-  const hasFilters = Boolean(query.q || query.level || query.status || query.paper);
+  const paginated = issues.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
+  // Shown on the closed filter button, so a hidden filter or sort is never a surprise.
+  const activeFilters = Number(Boolean(query.status)) + Number(Boolean(query.paper)) + Number(query.sort !== "new");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Any filter change starts again from page 1.
   function updateFilters(patch: Partial<ListQuery>): void {
@@ -392,37 +387,7 @@ export function HomePage() {
         <>
           <div className="list-controls" ref={listTopRef}>
             <div className="list-filters">
-              <ChipGroup
-                label="سطح"
-                value={query.level}
-                options={LEVEL_OPTIONS}
-                onChange={(level) => updateFilters({ level })}
-              />
-              <ChipGroup
-                label="وضعیت"
-                value={query.status}
-                options={STATUS_OPTIONS}
-                onChange={(status) => updateFilters({ status })}
-              />
-              {newspapers.length > 1 && (
-                <label className="list-select">
-                  <Newspaper size={15} strokeWidth={2.2} aria-hidden="true" />
-                  <select
-                    aria-label="روزنامه"
-                    value={query.paper}
-                    onChange={(e) => updateFilters({ paper: e.target.value })}
-                  >
-                    <option value="">همهٔ روزنامه‌ها</option>
-                    {newspapers.map((paper) => (
-                      <option key={paper} value={paper}>
-                        {paper}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {/* Collapsed to an icon until focused or filled (pure CSS, see .list-search). */}
-              <label className="list-search" title="جستجو">
+              <label className="list-search">
                 <Search size={18} strokeWidth={2.2} aria-hidden="true" />
                 <input
                   type="search"
@@ -435,42 +400,75 @@ export function HomePage() {
                   }}
                 />
               </label>
-            </div>
-          </div>
-
-          <div className="list-summary">
-            <span aria-live="polite">
-              {fa(filtered.length)} جدول
-              {pageCount > 1 && ` · صفحهٔ ${fa(page)} از ${fa(pageCount)}`}
-            </span>
-            {!progressReady && (
-              <span className="list-syncing shimmer-text" role="status">
-                در حال همگام‌سازی پیشرفت…
-              </span>
-            )}
-            {hasFilters && (
               <button
                 type="button"
-                className="list-clear"
-                onClick={() => setQuery({ ...DEFAULT_LIST_QUERY, sort: query.sort })}
+                className="filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="list-filter-panel"
+                onClick={() => setFiltersOpen((open) => !open)}
               >
-                پاک کردن فیلترها
+                <SlidersHorizontal size={16} strokeWidth={2.2} aria-hidden="true" />
+                فیلتر و ترتیب
+                {activeFilters > 0 && (
+                  <span className="filter-toggle-badge" aria-label={`${fa(activeFilters)} مورد فعال`}>
+                    {fa(activeFilters)}
+                  </span>
+                )}
               </button>
+            </div>
+
+            {filtersOpen && (
+              <div className="filter-panel" id="list-filter-panel">
+                <ChipGroup
+                  label="وضعیت"
+                  value={query.status}
+                  options={STATUS_OPTIONS}
+                  onChange={(status) => updateFilters({ status })}
+                />
+                {newspapers.length > 1 && (
+                  <label className="list-select">
+                    <Newspaper size={15} strokeWidth={2.2} aria-hidden="true" />
+                    <select
+                      aria-label="روزنامه"
+                      value={query.paper}
+                      onChange={(e) => updateFilters({ paper: e.target.value })}
+                    >
+                      <option value="">همهٔ روزنامه‌ها</option>
+                      {newspapers.map((paper) => (
+                        <option key={paper} value={paper}>
+                          {paper}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="list-select">
+                  <ArrowUpDown size={15} strokeWidth={2.2} aria-hidden="true" />
+                  <select
+                    aria-label="مرتب‌سازی"
+                    value={query.sort}
+                    onChange={(e) => updateFilters({ sort: e.target.value as SortKey })}
+                  >
+                    {SORT_OPTIONS.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {/* Resets what the button's badge counts; the search box has its own clear. */}
+                {activeFilters > 0 && (
+                  <button
+                    type="button"
+                    className="list-clear"
+                    onClick={() => setQuery({ ...DEFAULT_LIST_QUERY, q: query.q })}
+                  >
+                    پاک کردن
+                  </button>
+                )}
+              </div>
             )}
-            <label className="list-select list-sort">
-              <ArrowUpDown size={15} strokeWidth={2.2} aria-hidden="true" />
-              <select
-                aria-label="مرتب‌سازی"
-                value={query.sort}
-                onChange={(e) => updateFilters({ sort: e.target.value as SortKey })}
-              >
-                {SORT_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+
           </div>
 
           {filtered.length === 0 ? (
@@ -482,13 +480,12 @@ export function HomePage() {
               <table className="puzzle-table" aria-label="فهرست جدول‌ها">
                 <PuzzleTableHead />
                 <tbody>
-                  {paginated.map((puzzle) => (
-                    <PuzzleRow
-                      key={puzzle.id}
-                      puzzle={puzzle}
-                      progress={progressMap[puzzle.id]}
-                      progressPending={!progressReady && !progressMap[puzzle.id]}
-                      onClick={() => openPuzzle(puzzle.id)}
+                  {paginated.map((issue) => (
+                    <IssueRow
+                      key={issue[0]?.id}
+                      issue={issue}
+                      progressMap={progressMap}
+                      progressReady={progressReady}
                     />
                   ))}
                 </tbody>
@@ -562,66 +559,91 @@ function PuzzleTableHead() {
   return (
     <thead>
       <tr>
-        <th className="th-id">شناسه</th>
         <th>عنوان</th>
-        <th>سطح</th>
         <th>روزنامه</th>
         <th className="th-date">تاریخ</th>
-        <th>پیشرفت</th>
+        <th>سطح و پیشرفت</th>
       </tr>
     </thead>
   );
 }
 
-function PuzzleRow({
+// One newspaper issue: its levels (normally normal + special) are the row's buttons.
+function IssueRow({
+  issue,
+  progressMap,
+  progressReady,
+}: {
+  issue: readonly PuzzleSummary[];
+  progressMap: Readonly<Record<string, ProgressInfo>>;
+  progressReady: boolean;
+}) {
+  const [first] = issue;
+  if (!first) return null;
+  const allDone = issue.every((p) => progressMap[p.id]?.status === "done");
+
+  return (
+    <tr className={`puzzle-row${allDone ? " puzzle-row-done" : ""}`}>
+      <td className="td-title">
+        <span className="puzzle-title">{first.title}</span>
+      </td>
+      <td className="td-newspaper">{first.newspaper || "—"}</td>
+      <td className="td-date">{formatDate(first.publishedAt)}</td>
+      <td className="td-levels">
+        <div className="level-buttons">
+          {issue.map((puzzle) => (
+            <LevelButton
+              key={puzzle.id}
+              puzzle={puzzle}
+              progress={progressMap[puzzle.id]}
+              progressPending={!progressReady && !progressMap[puzzle.id]}
+            />
+          ))}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function LevelButton({
   puzzle,
   progress,
   progressPending,
-  onClick,
 }: {
   puzzle: PuzzleSummary;
   progress: ProgressInfo | undefined;
   // The cloud progress check is still running and this device knows nothing about the puzzle.
   progressPending: boolean;
-  onClick: () => void;
 }) {
   const pct = progress?.percent ?? 0;
   const done = progress?.status === "done";
-  const hasError = Boolean(puzzle.error);
+  const special = isSpecialDifficulty(puzzle.difficulty);
+  const Icon = special ? Flame : Sprout;
+  const label = puzzle.difficulty?.trim() || "جدول";
+  const state = puzzle.error ? "خطا در داده" : done ? "تکمیل شده" : pct > 0 ? `${fa(pct)}٪` : "شروع نشده";
 
   return (
-    <tr
-      className={`puzzle-row${done ? " puzzle-row-done" : ""}${hasError ? " puzzle-row-error" : ""}`}
-      onClick={onClick}
-      tabIndex={0}
-      role="button"
-      aria-label={`باز کردن جدول ${puzzle.title} با شناسه ${puzzle.id}`}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") onClick();
-      }}
+    <button
+      type="button"
+      className={`level-btn ${special ? "level-btn-special" : "level-btn-normal"}${done ? " is-done" : ""}${puzzle.error ? " is-error" : ""}`}
+      onClick={() => openPuzzle(puzzle.id)}
+      title={puzzle.error ?? `شناسه ${puzzle.id}`}
+      aria-label={`باز کردن ${puzzle.title}، ${label}، ${state}`}
     >
-      <td className="td-id">{puzzle.id}</td>
-      <td className="td-title">
-        <span className="puzzle-title">{puzzle.title}</span>
-      </td>
-      <td className="td-difficulty">
-        <DifficultyBadge difficulty={puzzle.difficulty} />
-      </td>
-      <td className="td-newspaper">{puzzle.newspaper || "—"}</td>
-      <td className="td-date">{formatDate(puzzle.publishedAt)}</td>
-      <td className="td-progress">
-        {hasError ? (
-          <span className="badge badge-error" title={puzzle.error}>خطا در داده</span>
+      <Icon size={16} strokeWidth={2.2} aria-hidden="true" />
+      <span>{label}</span>
+      <span className="level-btn-state">
+        {puzzle.error ? (
+          "خطا"
         ) : done ? (
-          <span className="badge badge-done">تکمیل شد</span>
+          <CircleCheck size={17} strokeWidth={2.4} aria-hidden="true" />
         ) : pct > 0 ? (
-          <ProgressBar percent={pct} />
+          `${fa(pct)}٪`
         ) : progressPending ? (
-          <span className="skeleton" style={{ width: 64 }} aria-label="در حال دریافت پیشرفت" />
-        ) : (
-          <span className="progress-empty">شروع نشده</span>
-        )}
-      </td>
-    </tr>
+          <span className="skeleton" style={{ width: 26 }} />
+        ) : null}
+      </span>
+      {!done && pct > 0 && <span className="level-btn-fill" style={{ width: `${pct}%` }} />}
+    </button>
   );
 }

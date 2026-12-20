@@ -2750,33 +2750,10 @@ button.tray-tile:disabled::after {
 
 .puzzle-row {
   border-top: 1px solid #ebe8e8;
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-.puzzle-row:hover {
-  background: #f8f4f5;
-}
-
-.puzzle-row:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .puzzle-row-done {
   background: #fdf5f6;
-}
-
-.puzzle-row-done:hover {
-  background: var(--brand-soft);
-}
-
-.puzzle-row-error {
-  opacity: 0.75;
-}
-
-.puzzle-row-error:hover {
-  background: #fef6f2;
 }
 
 .td-title {
@@ -2806,8 +2783,85 @@ button.tray-tile:disabled::after {
   white-space: nowrap;
 }
 
-.td-difficulty {
+/* One button per level of an issue: icon + level, then its progress. */
+.td-levels {
+  width: 1%; /* shrink the column to its buttons */
+}
+
+.level-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.level-btn {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 136px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid #b5d6c2;
+  border-radius: 10px;
+  background: var(--success-soft);
+  color: var(--success);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.1s, box-shadow 0.1s;
+}
+
+.level-btn-special {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.level-btn:hover {
+  border-color: currentColor;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.level-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.level-btn-state {
+  display: inline-flex;
+  margin-inline-start: auto;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-btn-fill {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  height: 3px;
+  background: currentColor;
+}
+
+/* Solved: filled with the level's own colour, like the old "done" badge. */
+.level-btn.is-done {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+.level-btn-special.is-done {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.level-btn.is-error {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .difficulty-badge {
@@ -2826,9 +2880,9 @@ button.tray-tile:disabled::after {
 }
 
 .difficulty-badge-normal {
-  border-color: var(--line-strong);
-  background: #f6f0f1;
-  color: var(--down);
+  border-color: #b5d6c2;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .difficulty-badge-special {
@@ -2842,10 +2896,6 @@ button.tray-tile:disabled::after {
   color: #766a6c;
   white-space: nowrap;
   font-size: 0.9rem;
-}
-
-.td-progress {
-  min-width: 100px;
 }
 
 /* Badges */
@@ -2926,8 +2976,7 @@ button.tray-tile:disabled::after {
   margin-bottom: 20px;
 }
 
-.continue-strip h2,
-.list-summary {
+.continue-strip h2 {
   margin: 0 0 10px;
   color: #4f3e40;
   font-size: 0.95rem;
@@ -2977,36 +3026,70 @@ button.tray-tile:disabled::after {
   scroll-margin-top: 12px;
 }
 
-/* Search sits at the end of the filter row as a 40px icon button and widens
-   while focused or holding text. */
 .list-search {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
-  width: 40px;
+  max-width: 420px;
   padding: 0 10px;
-  overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: #fff;
   color: #766a6c;
-  cursor: pointer;
-  transition: width 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-
-.list-search:hover {
-  background: #f8f4f5;
+  cursor: text;
 }
 
 .list-search svg {
   flex-shrink: 0;
 }
 
-.list-search:focus-within,
-.list-search:has(input:not(:placeholder-shown)) {
-  width: min(280px, 100%);
+/* Opens the panel holding the status, newspaper and sort controls. */
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
   background: #fff;
-  cursor: text;
+  color: #3b2d2f;
+  font: inherit;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-toggle:hover {
+  background: #f8f4f5;
+}
+
+.filter-toggle[aria-expanded="true"] {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.filter-toggle-badge {
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
 }
 
 .list-search:focus-within {
@@ -3027,9 +3110,8 @@ button.tray-tile:disabled::after {
 
 .list-filters {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 8px;
 }
 
 .chip-group {
@@ -3120,20 +3202,11 @@ button.tray-tile:disabled::after {
 }
 
 .chip:focus-visible,
+.filter-toggle:focus-visible,
 .list-clear:focus-visible,
 .continue-card:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.list-summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.list-sort {
-  margin-inline-start: auto;
 }
 
 .list-clear {
@@ -3218,16 +3291,20 @@ button.tray-tile:disabled::after {
     border-radius: 9px;
   }
 
-  /* The open search fills whatever is left of its row instead of a fixed width
-     (flex-grow animates; the 40px basis keeps it from wrapping to a new line). */
   .list-search {
-    flex: 0 0 40px; /* an explicit basis overrides the desktop open-state width */
-    transition: flex-grow 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+    max-width: none;
+    min-width: 0;
   }
 
-  .list-search:focus-within,
-  .list-search:has(input:not(:placeholder-shown)) {
-    flex-grow: 1;
+  .filter-panel .list-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .filter-panel .list-select select {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
   }
 
   .chip-group {
@@ -3255,25 +3332,24 @@ button.tray-tile:disabled::after {
     scroll-snap-align: start;
   }
 
-  /* Phones: each table row becomes a two-line card (title + progress / badges + date). */
+  /* Phones: each table row becomes a two-line card (title, paper, date / level buttons). */
   .puzzle-table,
   .puzzle-table tbody {
     display: block;
   }
 
-  .puzzle-table thead,
-  .td-id {
+  .puzzle-table thead {
     display: none;
   }
 
   .puzzle-row {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "title title title progress"
-      "level paper date date";
+      "title paper date"
+      "levels levels levels";
     align-items: center;
-    gap: 6px 10px;
+    gap: 10px;
     padding: 12px 14px;
   }
 
@@ -3287,10 +3363,14 @@ button.tray-tile:disabled::after {
   }
 
   .td-title { grid-area: title; }
-  .td-difficulty { grid-area: level; }
   .td-newspaper { grid-area: paper; }
   .td-date { grid-area: date; }
-  .td-progress { grid-area: progress; min-width: 0; }
+  .td-levels { grid-area: levels; width: auto; }
+
+  .level-btn {
+    flex: 1;
+    min-height: 44px;
+  }
 
   .progress-bar-track {
     flex-basis: 48px;
@@ -3393,10 +3473,6 @@ button.tray-tile:disabled::after {
 .skeleton-caption {
   margin: 12px 14px 4px;
   font-size: 0.9rem;
-}
-
-.list-syncing {
-  font-size: 0.85rem;
 }
 
 .progress-bar-fill {
