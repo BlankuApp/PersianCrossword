@@ -2919,8 +2919,7 @@ select {
   margin-bottom: 20px;
 }
 
-.continue-strip h2,
-.list-summary {
+.continue-strip h2 {
   margin: 0 0 10px;
   color: #4f3e40;
   font-size: 0.95rem;
@@ -2970,36 +2969,70 @@ select {
   scroll-margin-top: 12px;
 }
 
-/* Search sits at the end of the filter row as a 40px icon button and widens
-   while focused or holding text. */
 .list-search {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
-  width: 40px;
+  max-width: 420px;
   padding: 0 10px;
-  overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: #fff;
   color: #766a6c;
-  cursor: pointer;
-  transition: width 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-
-.list-search:hover {
-  background: #f8f4f5;
+  cursor: text;
 }
 
 .list-search svg {
   flex-shrink: 0;
 }
 
-.list-search:focus-within,
-.list-search:has(input:not(:placeholder-shown)) {
-  width: min(280px, 100%);
+/* Opens the panel holding the status, newspaper and sort controls. */
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
   background: #fff;
-  cursor: text;
+  color: #3b2d2f;
+  font: inherit;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-toggle:hover {
+  background: #f8f4f5;
+}
+
+.filter-toggle[aria-expanded="true"] {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.filter-toggle-badge {
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
 }
 
 .list-search:focus-within {
@@ -3020,9 +3053,8 @@ select {
 
 .list-filters {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 8px;
 }
 
 .chip-group {
@@ -3113,20 +3145,11 @@ select {
 }
 
 .chip:focus-visible,
+.filter-toggle:focus-visible,
 .list-clear:focus-visible,
 .continue-card:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.list-summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.list-sort {
-  margin-inline-start: auto;
 }
 
 .list-clear {
@@ -3211,16 +3234,20 @@ select {
     border-radius: 9px;
   }
 
-  /* The open search fills whatever is left of its row instead of a fixed width
-     (flex-grow animates; the 40px basis keeps it from wrapping to a new line). */
   .list-search {
-    flex: 0 0 40px; /* an explicit basis overrides the desktop open-state width */
-    transition: flex-grow 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+    max-width: none;
+    min-width: 0;
   }
 
-  .list-search:focus-within,
-  .list-search:has(input:not(:placeholder-shown)) {
-    flex-grow: 1;
+  .filter-panel .list-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .filter-panel .list-select select {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
   }
 
   .chip-group {
@@ -3389,10 +3416,6 @@ select {
 .skeleton-caption {
   margin: 12px 14px 4px;
   font-size: 0.9rem;
-}
-
-.list-syncing {
-  font-size: 0.85rem;
 }
 
 .progress-bar-fill {

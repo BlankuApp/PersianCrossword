@@ -29,7 +29,7 @@ const ids = (query: Partial<typeof DEFAULT_LIST_QUERY>) =>
 describe("puzzle list query", () => {
   it("round-trips through the URL and keeps defaults out of it", () => {
     expect(listQueryToParams(DEFAULT_LIST_QUERY).toString()).toBe("");
-    const query = { ...DEFAULT_LIST_QUERY, page: 3, level: "special", paper: "جام جم", q: "۸۰" } as const;
+    const query = { ...DEFAULT_LIST_QUERY, page: 3, status: "done", paper: "جام جم", q: "۸۰" } as const;
     expect(parseListQuery(`#/?${listQueryToParams(query)}`)).toEqual(query);
     expect(parseListQuery("#/?page=abc&sort=bogus&status=x")).toEqual(DEFAULT_LIST_QUERY);
   });
@@ -40,8 +40,6 @@ describe("puzzle list query", () => {
     expect(ids({ sort: "progress" })).toEqual(["11", "9", "10"]);
     expect(ids({ q: "8036" })).toEqual(["11", "10"]); // ASCII digits match Persian titles
     expect(ids({ q: "۸۰۳۵" })).toEqual(["9"]);
-    expect(ids({ level: "special" })).toEqual(["10"]);
-    expect(ids({ level: "normal" })).toEqual(["11", "9"]);
     expect(ids({ status: "new" })).toEqual(["10"]);
     expect(ids({ status: "progress" })).toEqual(["9"]);
     expect(ids({ status: "done" })).toEqual(["11"]);

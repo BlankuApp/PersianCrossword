@@ -4,21 +4,19 @@ import type { ProgressInfo } from "./progress";
 import type { PuzzleSummary } from "./puzzleLibrary";
 
 export type SortKey = "new" | "old" | "progress";
-export type LevelFilter = "" | "normal" | "special";
 export type StatusFilter = "" | "new" | "progress" | "done";
 
-// Home list view state; lives in the URL hash (#/?page=2&level=special) so Back, refresh
+// Home list view state; lives in the URL hash (#/?page=2&status=done) so Back, refresh
 // and shared links keep it.
 export interface ListQuery {
   readonly page: number;
   readonly sort: SortKey;
   readonly q: string;
-  readonly level: LevelFilter;
   readonly status: StatusFilter;
   readonly paper: string;
 }
 
-export const DEFAULT_LIST_QUERY: ListQuery = { page: 1, sort: "new", q: "", level: "", status: "", paper: "" };
+export const DEFAULT_LIST_QUERY: ListQuery = { page: 1, sort: "new", q: "", status: "", paper: "" };
 
 function pick<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback;
@@ -31,7 +29,6 @@ export function parseListQuery(hash: string): ListQuery {
     page: page > 0 ? page : 1,
     sort: pick<SortKey>(params.get("sort"), ["new", "old", "progress"], "new"),
     q: params.get("q") ?? "",
-    level: pick<LevelFilter>(params.get("level"), ["normal", "special"], ""),
     status: pick<StatusFilter>(params.get("status"), ["new", "progress", "done"], ""),
     paper: params.get("paper") ?? "",
   };
@@ -74,7 +71,6 @@ export function filterAndSortPuzzles(
   const needle = searchKey(query.q);
   const result = puzzles.filter((p) => {
     if (needle && !searchKey(`${p.id} ${p.title}`).includes(needle)) return false;
-    if (query.level && isSpecialDifficulty(p.difficulty) !== (query.level === "special")) return false;
     if (query.status && puzzleStatus(progressMap[p.id]) !== query.status) return false;
     if (query.paper && p.newspaper !== query.paper) return false;
     return true;

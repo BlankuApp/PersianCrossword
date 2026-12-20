@@ -7,11 +7,11 @@ import {
   CircleCheck,
   Flame,
   HelpCircle,
-  Layers,
   LayoutList,
   Newspaper,
   PencilLine,
   Search,
+  SlidersHorizontal,
   Sprout,
   type LucideIcon,
 } from "lucide-react";
@@ -34,7 +34,6 @@ import {
   pageItems,
   parseListQuery,
   puzzleStatus,
-  type LevelFilter,
   type ListQuery,
   type SortKey,
   type StatusFilter,
@@ -228,12 +227,6 @@ function ChipGroup<T extends string>({
   );
 }
 
-const LEVEL_OPTIONS = [
-  ["", "همهٔ سطح‌ها", Layers],
-  ["normal", "عادی", Sprout],
-  ["special", "ویژه", Flame],
-] as const satisfies readonly (readonly [LevelFilter, string, LucideIcon])[];
-
 const STATUS_OPTIONS = [
   ["", "همه", LayoutList],
   ["new", "شروع نشده", Circle],
@@ -316,7 +309,6 @@ export function HomePage() {
     [puzzles, progressMap, query],
   );
   const issues = useMemo(() => groupByIssue(filtered), [filtered]);
-  const solved = filtered.filter((p) => progressMap[p.id]?.status === "done").length;
 
   // Unfinished puzzles, most recently played (on any device) first.
   const continueList = useMemo(() => {
@@ -333,7 +325,9 @@ export function HomePage() {
   const pageCount = Math.max(1, Math.ceil(issues.length / ITEMS_PER_PAGE));
   const page = Math.min(query.page, pageCount);
   const paginated = issues.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
-  const hasFilters = Boolean(query.q || query.level || query.status || query.paper);
+  // Shown on the closed filter button, so a hidden filter or sort is never a surprise.
+  const activeFilters = Number(Boolean(query.status)) + Number(Boolean(query.paper)) + Number(query.sort !== "new");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Any filter change starts again from page 1.
   function updateFilters(patch: Partial<ListQuery>): void {
@@ -393,37 +387,7 @@ export function HomePage() {
         <>
           <div className="list-controls" ref={listTopRef}>
             <div className="list-filters">
-              <ChipGroup
-                label="سطح"
-                value={query.level}
-                options={LEVEL_OPTIONS}
-                onChange={(level) => updateFilters({ level })}
-              />
-              <ChipGroup
-                label="وضعیت"
-                value={query.status}
-                options={STATUS_OPTIONS}
-                onChange={(status) => updateFilters({ status })}
-              />
-              {newspapers.length > 1 && (
-                <label className="list-select">
-                  <Newspaper size={15} strokeWidth={2.2} aria-hidden="true" />
-                  <select
-                    aria-label="روزنامه"
-                    value={query.paper}
-                    onChange={(e) => updateFilters({ paper: e.target.value })}
-                  >
-                    <option value="">همهٔ روزنامه‌ها</option>
-                    {newspapers.map((paper) => (
-                      <option key={paper} value={paper}>
-                        {paper}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {/* Collapsed to an icon until focused or filled (pure CSS, see .list-search). */}
-              <label className="list-search" title="جستجو">
+              <label className="list-search">
                 <Search size={18} strokeWidth={2.2} aria-hidden="true" />
                 <input
                   type="search"
@@ -436,41 +400,75 @@ export function HomePage() {
                   }}
                 />
               </label>
-            </div>
-          </div>
-
-          <div className="list-summary">
-            <span aria-live="polite">
-              {fa(issues.length)} شماره · {fa(filtered.length)} جدول
-              {solved > 0 && ` · ${fa(solved)} حل‌شده`}            </span>
-            {!progressReady && (
-              <span className="list-syncing shimmer-text" role="status">
-                در حال همگام‌سازی پیشرفت…
-              </span>
-            )}
-            {hasFilters && (
               <button
                 type="button"
-                className="list-clear"
-                onClick={() => setQuery({ ...DEFAULT_LIST_QUERY, sort: query.sort })}
+                className="filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="list-filter-panel"
+                onClick={() => setFiltersOpen((open) => !open)}
               >
-                پاک کردن فیلترها
+                <SlidersHorizontal size={16} strokeWidth={2.2} aria-hidden="true" />
+                فیلتر و ترتیب
+                {activeFilters > 0 && (
+                  <span className="filter-toggle-badge" aria-label={`${fa(activeFilters)} مورد فعال`}>
+                    {fa(activeFilters)}
+                  </span>
+                )}
               </button>
+            </div>
+
+            {filtersOpen && (
+              <div className="filter-panel" id="list-filter-panel">
+                <ChipGroup
+                  label="وضعیت"
+                  value={query.status}
+                  options={STATUS_OPTIONS}
+                  onChange={(status) => updateFilters({ status })}
+                />
+                {newspapers.length > 1 && (
+                  <label className="list-select">
+                    <Newspaper size={15} strokeWidth={2.2} aria-hidden="true" />
+                    <select
+                      aria-label="روزنامه"
+                      value={query.paper}
+                      onChange={(e) => updateFilters({ paper: e.target.value })}
+                    >
+                      <option value="">همهٔ روزنامه‌ها</option>
+                      {newspapers.map((paper) => (
+                        <option key={paper} value={paper}>
+                          {paper}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="list-select">
+                  <ArrowUpDown size={15} strokeWidth={2.2} aria-hidden="true" />
+                  <select
+                    aria-label="مرتب‌سازی"
+                    value={query.sort}
+                    onChange={(e) => updateFilters({ sort: e.target.value as SortKey })}
+                  >
+                    {SORT_OPTIONS.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {/* Resets what the button's badge counts; the search box has its own clear. */}
+                {activeFilters > 0 && (
+                  <button
+                    type="button"
+                    className="list-clear"
+                    onClick={() => setQuery({ ...DEFAULT_LIST_QUERY, q: query.q })}
+                  >
+                    پاک کردن
+                  </button>
+                )}
+              </div>
             )}
-            <label className="list-select list-sort">
-              <ArrowUpDown size={15} strokeWidth={2.2} aria-hidden="true" />
-              <select
-                aria-label="مرتب‌سازی"
-                value={query.sort}
-                onChange={(e) => updateFilters({ sort: e.target.value as SortKey })}
-              >
-                {SORT_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+
           </div>
 
           {filtered.length === 0 ? (
