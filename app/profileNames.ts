@@ -1,5 +1,5 @@
 import { countPersianGraphemes } from "../src/index";
-import { toAsciiDigits, toPersianDigits } from "./persianNumbers";
+import { toAsciiDigits } from "./persianNumbers";
 
 export interface ProfileIdentity {
   readonly name: string;
@@ -61,8 +61,7 @@ export const PROFILE_ADJECTIVES: readonly string[] = [
 export function randomIdentity(random: () => number = Math.random): ProfileIdentity {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
   const { emoji, noun } = pick(PROFILE_NOUNS);
-  const number = 10 + Math.floor(random() * 90);
-  return { emoji, name: `${noun} ${pick(PROFILE_ADJECTIVES)} ${toPersianDigits(number)}` };
+  return { emoji, name: `${noun} ${pick(PROFILE_ADJECTIVES)}` };
 }
 
 const MIN_LENGTH = 2;

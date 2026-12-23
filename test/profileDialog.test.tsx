@@ -41,11 +41,11 @@ describe("ProfileDialog", () => {
   it("suggests another name but stores it only when saved", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     await userEvent.click(screen.getByRole("button", { name: "یک نام دیگر" }));
-    expect(nameInput()).toHaveValue("هندوانهٔ متفکر ۱۰");
+    expect(nameInput()).toHaveValue("هندوانهٔ متفکر");
     expect(screen.getByRole("radio", { name: "هندوانهٔ" })).toBeChecked();
     expect(loadProfile().name).toBe("پنگوئن خوش‌تیپ ۴۱");
     await userEvent.click(save());
-    expect(loadProfile()).toMatchObject({ name: "هندوانهٔ متفکر ۱۰", emoji: "🍉" });
+    expect(loadProfile()).toMatchObject({ name: "هندوانهٔ متفکر", emoji: "🍉" });
     vi.restoreAllMocks();
   });
 

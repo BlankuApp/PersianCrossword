@@ -13,6 +13,7 @@ import {
   useProfile,
   type LocalProfile,
 } from "../app/profile";
+import { PROFILE_NOUNS } from "../app/profileNames";
 
 function profile(patch: Partial<LocalProfile> = {}): LocalProfile {
   return {
@@ -41,7 +42,7 @@ describe("device profile", () => {
 
   it.each(["{", "{}", '{"name":5}', "null"])("replaces the corrupt record %s", (raw) => {
     window.localStorage.setItem(PROFILE_KEY, raw);
-    expect(loadProfile().name).toMatch(/ [۰-۹]{2}$/);
+    expect(PROFILE_NOUNS.map((n) => n.emoji)).toContain(loadProfile().emoji);
   });
 
   it("still has a stable name when storage is blocked", () => {
@@ -138,7 +139,7 @@ describe("claimProfile", () => {
     saveProfile(profile({ owner: "u0", hidden: true, cardSeen: true, mergedFrom: ["g0"], dirty: true, editedAt: 5 }));
     vi.spyOn(Math, "random").mockReturnValue(0);
     claimProfile("u1", { owner: "u0", ownerAnonymous: false });
-    expect(loadProfile()).toEqual(profile({ name: "هندوانهٔ متفکر ۱۰", emoji: "🍉", owner: "u1", adopting: true }));
+    expect(loadProfile()).toEqual(profile({ name: "هندوانهٔ متفکر", emoji: "🍉", owner: "u1", adopting: true }));
   });
 
   it("changes nothing when claimed again", () => {

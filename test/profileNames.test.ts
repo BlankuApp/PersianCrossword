@@ -7,15 +7,15 @@ describe("randomIdentity", () => {
     expect(new Set(PROFILE_ADJECTIVES).size).toBe(40);
   });
 
-  it("builds noun + adjective + two Persian digits", () => {
-    expect(randomIdentity(() => 0)).toEqual({ emoji: "🍉", name: "هندوانهٔ متفکر ۱۰" });
-    expect(randomIdentity(() => 0.999999).name).toMatch(/ ۹۹$/);
+  it("builds noun + adjective, without a number", () => {
+    expect(randomIdentity(() => 0)).toEqual({ emoji: "🍉", name: "هندوانهٔ متفکر" });
+    expect(randomIdentity(() => 0.999999)).toEqual({ emoji: "🐱", name: "گربهٔ مخترع" });
   });
 
   it("only builds names that pass its own validation", () => {
     for (const { noun } of PROFILE_NOUNS) {
       for (const adjective of PROFILE_ADJECTIVES) {
-        const name = `${noun} ${adjective} ۲۷`;
+        const name = `${noun} ${adjective}`;
         expect(validateName(name)).toEqual({ ok: true, name });
       }
     }
