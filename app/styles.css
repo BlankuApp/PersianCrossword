@@ -2379,6 +2379,11 @@ button.tray-tile:disabled::after {
 
 .profile-actions .auth-btn {
   flex: 1;
+  margin: 0;
+}
+
+.auth-signin-btn {
+  justify-content: center;
 }
 
 .whats-new-modal {
@@ -4212,3 +4217,16 @@ button.tray-tile:disabled::after {
 .stats-chip-guest { background: #f1efef; color: var(--muted); }
 .stats-more { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .stats-spin { animation: none; } }
+
+/* Narrow phones: the player's emoji needs the room, so decoration goes before the title wraps. */
+@media (max-width: 380px) {
+  .whats-new-btn svg {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .home-logo {
+    display: none;
+  }
+}
