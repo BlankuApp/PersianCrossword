@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "firebase/auth";
 import { auth } from "./firebase";
 import { claimDevice, isOfflineError, pushDirty, syncProgress } from "./cloudProgress";
+import { syncProfile } from "./cloudProfile";
+import { loadProfile, resetProfile } from "./profile";
 import { clearLocalProgress, countUnsent } from "./progress";
 
 export interface SyncStatus {
@@ -39,6 +41,14 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => true,
 });
 
+async function syncAll(uid: string): Promise<boolean> {
+  // The name is a nicety: its problems must not look like, or hold back, unsaved letters.
+  const profile = syncProfile(uid).catch(() => {});
+  const changed = await syncProgress(uid);
+  await profile;
+  return changed;
+}
+
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -64,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSyncStatus({ kind: kind === "synced" && unsent > 0 ? "pending" : kind, unsent });
   }, []);
 
-  const syncNow = useCallback(() => run(syncProgress), [run]);
+  const syncNow = useCallback(() => run(syncAll), [run]);
   const pushChanges = useCallback(() => void run(pushDirty), [run]);
 
   useEffect(() => {
@@ -116,15 +126,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // a real account's is uploaded first, then removed so the next player starts clean.
     if (current && !current.isAnonymous) {
       // Offline, an upload attempt would only stall the button for its retries.
-      if (navigator.onLine) await pushDirty(current.uid).catch(() => false);
+      if (navigator.onLine) {
+        await Promise.all([
+          pushDirty(current.uid).catch(() => false),
+          loadProfile().dirty ? syncProfile(current.uid).catch(() => {}) : undefined,
+        ]);
+      }
       const unsent = countUnsent();
-      const message =
-        `${fa(unsent)} جدول هنوز در فضای ابری ذخیره نشده است و با خروج، پیشرفت آن‌ها از این دستگاه پاک می‌شود. ` +
-        "با این حال خارج می‌شوید؟";
-      if (unsent > 0 && !window.confirm(message)) return false;
+      const warnings = [
+        ...(unsent > 0
+          ? [`${fa(unsent)} جدول هنوز در فضای ابری ذخیره نشده است و با خروج، پیشرفت آن‌ها از این دستگاه پاک می‌شود.`]
+          : []),
+        ...(loadProfile().dirty ? ["تغییر نام شما هنوز در فضای ابری ذخیره نشده است."] : []),
+      ];
+      if (warnings.length && !window.confirm([...warnings, "با این حال خارج می‌شوید؟"].join(" "))) return false;
     }
     await firebaseSignOut(auth);
-    if (current && !current.isAnonymous) clearLocalProgress();
+    if (current && !current.isAnonymous) {
+      clearLocalProgress();
+      resetProfile();
+    }
     setSyncStatus({ kind: "synced", unsent: 0 });
     setSyncVersion((v) => v + 1);
     return true;

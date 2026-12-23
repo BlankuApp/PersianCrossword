@@ -38,22 +38,26 @@ function store(profile: LocalProfile): void {
   cache = { raw: readRaw(), profile };
 }
 
-function parse(raw: string | null): LocalProfile | null {
-  if (raw === null) return null;
+// Stored on the device or in the cloud; null when it isn't a usable profile.
+export function parseProfile(value: unknown): LocalProfile | null {
+  const p = value as Partial<LocalProfile> | null | undefined;
+  if (typeof p?.name !== "string" || !p.name || typeof p.emoji !== "string" || !p.emoji) return null;
+  return {
+    name: p.name,
+    emoji: p.emoji,
+    owner: typeof p.owner === "string" ? p.owner : null,
+    hidden: p.hidden === true,
+    editedAt: typeof p.editedAt === "number" ? p.editedAt : 0,
+    dirty: p.dirty === true,
+    adopting: p.adopting === true,
+    cardSeen: p.cardSeen === true,
+    mergedFrom: Array.isArray(p.mergedFrom) ? p.mergedFrom.filter((id) => typeof id === "string") : [],
+  };
+}
+
+function parseRaw(raw: string | null): LocalProfile | null {
   try {
-    const p = JSON.parse(raw) as Partial<LocalProfile> | null;
-    if (typeof p?.name !== "string" || !p.name || typeof p.emoji !== "string" || !p.emoji) return null;
-    return {
-      name: p.name,
-      emoji: p.emoji,
-      owner: typeof p.owner === "string" ? p.owner : null,
-      hidden: p.hidden === true,
-      editedAt: typeof p.editedAt === "number" ? p.editedAt : 0,
-      dirty: p.dirty === true,
-      adopting: p.adopting === true,
-      cardSeen: p.cardSeen === true,
-      mergedFrom: Array.isArray(p.mergedFrom) ? p.mergedFrom.filter((id) => typeof id === "string") : [],
-    };
+    return parseProfile(JSON.parse(raw ?? "null"));
   } catch {
     return null;
   }
@@ -68,7 +72,7 @@ function newProfile(owner: string | null): LocalProfile {
 export function loadProfile(): LocalProfile {
   const raw = readRaw();
   if (cache?.raw === raw) return cache.profile;
-  const profile = parse(raw);
+  const profile = parseRaw(raw);
   if (profile) cache = { raw, profile };
   else store(newProfile(null));
   return cache!.profile;

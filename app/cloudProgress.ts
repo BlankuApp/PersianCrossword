@@ -15,6 +15,7 @@ import {
   type ProgressInfo,
   type SyncMirror,
 } from "./progress";
+import { claimProfile } from "./profile";
 import { getPuzzleById } from "./puzzleLibrary";
 
 // Cloud layout:
@@ -235,6 +236,7 @@ export async function syncProgress(uid: string): Promise<boolean> {
 // Called before syncing a freshly signed-in user, so the mirror belongs to them.
 export function claimDevice(uid: string, anonymous: boolean): void {
   const mirror = loadMirror();
+  claimProfile(uid, mirror);
   if (mirror.owner === uid) return;
   if (mirror.owner && !mirror.ownerAnonymous) {
     // Another real account's leftovers (normally cleared at sign-out) are never merged in.
