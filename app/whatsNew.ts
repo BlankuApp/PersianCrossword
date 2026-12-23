@@ -36,6 +36,13 @@ export function markWhatsNewSeen(): string {
 // Newest first.
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    date: "2026-12-23",
+    title: "هر بازیکن یک نام دارد",
+    body:
+      "از این پس هر بازیکن یک نام و شکلک بامزه دارد، حتی بدون ساخت حساب. " +
+      "برای عوض‌کردن آن، روی شکلک بالای صفحه و بعد «ویرایش نام» بزنید.",
+  },
+  {
     date: "2026-12-20",
     title: "فهرست تازهٔ جدول‌ها",
     body:

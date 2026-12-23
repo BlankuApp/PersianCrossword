@@ -2570,6 +2570,29 @@ button.tray-tile:disabled::after {
   cursor: pointer;
 }
 
+.app-promo.profile-card {
+  padding-inline-end: 12px;
+}
+
+.profile-card .app-promo-text h2 {
+  font-size: 1.15rem;
+}
+
+.profile-card .app-promo-text p {
+  display: block;
+}
+
+.profile-card .auth-btn {
+  justify-content: center;
+  min-height: 44px;
+}
+
+.profile-card .profile-card-accept {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
 .app-promo-close:hover {
   background: #f4eced;
   color: var(--ink);
