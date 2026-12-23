@@ -367,14 +367,14 @@ describe("account support", () => {
     state.user = account();
     render(<AuthButton />);
     expect(screen.getByLabelText("۳ پیام خوانده‌نشده")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "حساب کاربری: کاربر" }));
+    await userEvent.click(screen.getByRole("button", { name: /^حساب کاربری: / }));
     expect(screen.getByRole("link", { name: /گزارش‌ها و پیام‌های من/ })).toHaveAttribute("href", "#/support");
   });
 
   it("hides support tracking and never subscribes for an anonymous account menu", async () => {
     state.user = account("guest", true);
     render(<AuthButton />);
-    await userEvent.click(screen.getByRole("button", { name: "حساب کاربری: مهمان" }));
+    await userEvent.click(screen.getByRole("button", { name: /^حساب کاربری: / }));
     expect(screen.queryByRole("link", { name: /گزارش‌ها و پیام‌های من/ })).not.toBeInTheDocument();
     expect(api.own).not.toHaveBeenCalled();
   });

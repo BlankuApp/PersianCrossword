@@ -19,7 +19,7 @@ const json10 = sample10 as CrosswordJson;
 const json11 = sample11 as CrosswordJson;
 const catalogPuzzle = { json: json10, hash: "published-v1" };
 
-const authState = vi.hoisted(() => ({ user: null as User | null, isAdmin: false, syncVersion: 0, pushChanges: () => {} }));
+const authState = vi.hoisted(() => ({ user: null as User | null, isAdmin: false, syncVersion: 0, syncStatus: { kind: "synced", unsent: 0 }, pushChanges: () => {} }));
 
 vi.mock("../app/support/supportApi", async (importOriginal) => ({
   ...await importOriginal<typeof import("../app/support/supportApi")>(),

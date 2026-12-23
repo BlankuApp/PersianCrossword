@@ -75,7 +75,7 @@ export type NameCheck = { readonly ok: true; readonly name: string } | { readonl
 
 export function validateName(raw: string): NameCheck {
   const name = raw
-    .replace(/\p{Cc}/gu, " ")
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
     .replace(/\s+/g, " ")
     .trim();
