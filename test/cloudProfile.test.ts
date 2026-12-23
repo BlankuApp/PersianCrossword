@@ -36,7 +36,7 @@ vi.mock("firebase/firestore", () => {
   };
 });
 
-import { syncProfile } from "../app/cloudProfile";
+import { loadPlayerName, syncProfile } from "../app/cloudProfile";
 import { editProfile, loadProfile, resetProfile, saveProfile, type LocalProfile } from "../app/profile";
 
 const PATH = "users/u1/meta/profile";
@@ -53,6 +53,16 @@ function seedCloud(patch: Data = {}) {
     schema: 1, name: "لاک‌پشت عجول ۶۳", emoji: "🐢", hidden: false, editedAt: 10, cardSeen: false, mergedFrom: [], ...patch,
   });
 }
+
+describe("loadPlayerName", () => {
+  it("reads another player's name, or null without a usable profile", async () => {
+    expect(await loadPlayerName("u1")).toBeNull();
+    seedCloud({ name: 5 });
+    expect(await loadPlayerName("u1")).toBeNull();
+    seedCloud({ name: "ا".repeat(500) });
+    expect(await loadPlayerName("u1")).toBe("ا".repeat(60));
+  });
+});
 
 beforeEach(() => {
   window.localStorage.clear();

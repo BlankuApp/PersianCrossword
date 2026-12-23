@@ -2,7 +2,7 @@ import { doc, getDoc, runTransaction } from "firebase/firestore";
 import { db } from "./firebase";
 import { loadProfile, parseProfile, saveProfile, type LocalProfile } from "./profile";
 
-// users/{uid}/meta/profile: private to its owner like everything under users/{uid}.
+// users/{uid}/meta/profile: private to its owner like everything under users/{uid}, except that admins may read it.
 export type CloudProfile = Pick<LocalProfile, "name" | "emoji" | "hidden" | "editedAt" | "cardSeen" | "mergedFrom">;
 
 function cloudFields({ name, emoji, hidden, editedAt, cardSeen, mergedFrom }: CloudProfile): CloudProfile {
@@ -24,6 +24,12 @@ export function mergeProfile(local: LocalProfile, cloud: CloudProfile | null): C
 
 const same = (a: CloudProfile, b: CloudProfile | null) =>
   b !== null && JSON.stringify(cloudFields(a)) === JSON.stringify(cloudFields(b));
+
+// For the admin inbox. Players write this document themselves, so don't trust its size.
+export async function loadPlayerName(uid: string): Promise<string | null> {
+  const profile = parseProfile((await getDoc(doc(db, "users", uid, "meta", "profile"))).data());
+  return profile?.name.slice(0, 60) ?? null;
+}
 
 export async function syncProfile(uid: string): Promise<void> {
   const local = loadProfile();

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Timestamp } from "firebase/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupportMessage, SupportThread as Thread } from "../app/support/supportApi";
 
 const state = vi.hoisted(() => ({ isAdmin: true, onThreads: null as ((threads: Thread[]) => void) | null }));
-const api = vi.hoisted(() => ({ subscribe: vi.fn(), messages: vi.fn(), read: vi.fn(), reply: vi.fn(), status: vi.fn() }));
+const api = vi.hoisted(() => ({ subscribe: vi.fn(), messages: vi.fn(), read: vi.fn(), reply: vi.fn(), status: vi.fn(), name: vi.fn() }));
+vi.mock("../app/cloudProfile", () => ({ loadPlayerName: api.name }));
 vi.mock("../app/AuthContext", () => ({ useAuth: () => ({ user: { uid: "admin" }, loading: false, isAdmin: state.isAdmin, syncVersion: 0 }) }));
 vi.mock("../app/admin/useDrafts", () => ({ useDrafts: () => ({ drafts: [], loaded: true, error: null }) }));
 vi.mock("../app/puzzleLibrary", () => ({ usePuzzleLibrary: () => ({ puzzles: [] }) }));
@@ -32,6 +33,7 @@ beforeEach(() => {
   api.subscribe.mockImplementation((next) => { state.onThreads = next; next([clue, contact]); return vi.fn(); });
   api.messages.mockImplementation((_id, next) => { next(messages); return vi.fn(); });
   api.read.mockResolvedValue({ ok: true }); api.reply.mockResolvedValue({ ok: true }); api.status.mockResolvedValue({ ok: true });
+  api.name.mockResolvedValue("پنگوئن خوش‌تیپ");
 });
 
 async function openInbox() {
@@ -92,6 +94,28 @@ describe("admin support inbox", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "پاسخ شما" }), "پاسخ مدیر");
     await userEvent.click(screen.getByRole("button", { name: "ارسال پاسخ" }));
     await waitFor(() => expect(api.reply).toHaveBeenCalledWith({ threadId: clue.id, participant: "admin", text: "پاسخ مدیر" }));
+  });
+
+  it("names the sender in the list and the conversation, asking once per player", async () => {
+    api.subscribe.mockImplementation((next) => { state.onThreads = next; next([clue, { ...clue, id: "second", subject: "گزارش دوم" }, contact]); return vi.fn(); });
+    await openInbox();
+    expect(await screen.findByRole("button", { name: /پرسش اشتباه.*پنگوئن خوش‌تیپ/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /گزارش دوم.*پنگوئن خوش‌تیپ/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /کمک.*مهمان/ })).toBeInTheDocument();
+    act(() => state.onThreads!([{ ...clue, adminUnread: 3 }, contact]));
+    expect(api.name.mock.calls).toEqual([["player"]]);
+    await userEvent.click(screen.getByRole("button", { name: /پرسش اشتباه/ }));
+    expect(within(screen.getByRole("list", { name: "پیام‌های گفت‌وگو" })).getByText("پنگوئن خوش‌تیپ")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["has no name yet", () => api.name.mockResolvedValue(null)],
+    ["can't be read", () => api.name.mockRejectedValue(new Error("permission-denied"))],
+  ])("falls back to a plain label when the profile %s", async (_case, arrange) => {
+    arrange();
+    await openInbox();
+    await userEvent.click(await screen.findByRole("button", { name: /پرسش اشتباه.*کاربر/ }));
+    expect(within(screen.getByRole("list", { name: "پیام‌های گفت‌وگو" })).getByText("کاربر")).toBeInTheDocument();
   });
 
   it("still renders legacy clue reports without an answer", async () => {

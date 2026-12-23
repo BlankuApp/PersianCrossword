@@ -109,7 +109,7 @@ Progress sync (`app/cloudProgress.ts`):
 - Guest accounts are made in the background once a puzzle has letters, only through `app/guestSession.ts`: signing in
   as a guest over a real account's leftover letters makes `claimDevice` wipe them.
 
-Security rules live in `firestore.rules` (owner-only `users/{uid}/**`; public read + admin write of `catalog/*`
+Security rules live in `firestore.rules` (owner-only `users/{uid}/**`, plus admin read of `meta/profile`; public read + admin write of `catalog/*`
 and `puzzlePacks/*`; admin-only `drafts/*`; everything else denied) and `storage.rules` (public get, no list,
 admin image uploads under `puzzles/**`). Admin = custom claim `admin: true` (`npm run admin:grant`). Deploy:
 `npx firebase-tools deploy --only firestore:rules,storage`. `VITE_FUNCTIONS_EMULATOR=1` also points Firestore
