@@ -101,7 +101,7 @@ import {
   saveProgress,
   type ProgressEntry,
 } from "../app/progress";
-import { editProfile, loadProfile, resetProfile } from "../app/profile";
+import { editProfile, loadProfile, resetProfile, saveProfile } from "../app/profile";
 
 const SOLUTION: Record<string, string> = {};
 basicPuzzleV3.grid.forEach((row, r) =>
@@ -441,6 +441,16 @@ describe("sign-out", () => {
     expect(authMock.signOut).toHaveBeenCalledOnce();
   });
 
+  it("records a merged guest and its hidden choice before signing out", async () => {
+    await signInWithUnsentChange();
+    saveProfile({ ...loadProfile(), hidden: true, adopting: true, mergedFrom: ["g1"] });
+    fake.offline = false;
+
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(fake.store.get("users/uid1/meta/profile")).toMatchObject({ hidden: true, mergedFrom: ["g1"] });
+  });
+
   it("syncs the name at sign-in, and still syncs letters when the name can't be read", async () => {
     await signInWithUnsentChange();
     fake.offline = false;
@@ -488,6 +498,15 @@ describe("background guest account", () => {
     expect(authMock.signInAnonymously).not.toHaveBeenCalled();
     expect(loadProgress("p1").cells).toEqual({ "0,0": "م" });
     expect(loadMirror().entries.p1).toMatchObject({ dirty: true });
+  });
+
+  it("is turned away when it arrives over a real account signed in from another tab", async () => {
+    saveProgress("p1", { cells: { "0,0": "م" } });
+    seedLocal({ p1: entry({ dirty: true }) }, "uid1");
+    await start({ uid: "g1", isAnonymous: true });
+    expect(authMock.signOut).toHaveBeenCalledOnce();
+    expect(loadProgress("p1").cells).toEqual({ "0,0": "م" });
+    expect(loadMirror()).toMatchObject({ owner: "uid1", entries: { p1: { dirty: true } } });
   });
 
   it("needs no cloud check first, but a returning member does", async () => {

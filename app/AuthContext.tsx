@@ -3,7 +3,7 @@ import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "fireb
 import { auth } from "./firebase";
 import { claimDevice, isOfflineError, pushDirty, syncProgress } from "./cloudProgress";
 import { syncProfile } from "./cloudProfile";
-import { ensureGuest } from "./guestSession";
+import { canBeGuest, ensureGuest } from "./guestSession";
 import { loadProfile, resetProfile } from "./profile";
 import { clearLocalProgress, countUnsent, hasStartedPuzzle, loadMirror } from "./progress";
 
@@ -84,6 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return onAuthStateChanged(auth, (nextUser) => {
+      // Another tab's slow guest attempt landed on top of a real sign-in. Claiming the device for
+      // it would wipe that account's letters; the player signs in again instead.
+      if (nextUser?.isAnonymous && !canBeGuest() && loadMirror().owner !== nextUser.uid) {
+        void firebaseSignOut(auth);
+        return;
+      }
       userRef.current = nextUser;
       // A guest account made just now has nothing in the cloud to wait for.
       const newGuest = nextUser?.isAnonymous === true && loadMirror().owner !== nextUser.uid;
@@ -127,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut(): Promise<boolean> {
     const current = userRef.current;
+    const { dirty, adopting } = loadProfile();
     // A guest's progress stays on the device (the guest account can't be signed back into);
     // a real account's is uploaded first, then removed so the next player starts clean.
     if (current && !current.isAnonymous) {
@@ -134,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (navigator.onLine) {
         await Promise.all([
           pushDirty(current.uid).catch(() => false),
-          loadProfile().dirty ? syncProfile(current.uid).catch(() => {}) : undefined,
+          dirty || adopting ? syncProfile(current.uid).catch(() => {}) : undefined,
         ]);
       }
       const unsent = countUnsent();

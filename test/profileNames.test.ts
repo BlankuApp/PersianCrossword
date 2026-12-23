@@ -32,6 +32,13 @@ describe("validateName", () => {
     expect(validateName(raw)).toEqual({ ok: false, error: "نام باید دست‌کم ۲ نویسه باشد." });
   });
 
+  it.each([
+    "\u200b\u200b", "\u2060\u2060", "\u061c\u061c", "\u00ad\u00ad", "\u3164\u3164", "\u2800\u2800",
+    "\u180e\u180e", "\u2062\u2063", "\ufe0f\ufe0f", "\u200c\u200b\u200c\u2060",
+  ])("rejects a name nobody can see %j", (raw) => {
+    expect(validateName(raw).ok).toBe(false);
+  });
+
   it("rejects more than 30 characters", () => {
     expect(validateName("ا".repeat(30)).ok).toBe(true);
     expect(validateName("ا".repeat(31))).toEqual({ ok: false, error: "نام باید حداکثر ۳۰ نویسه باشد." });

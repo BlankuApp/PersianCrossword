@@ -70,16 +70,19 @@ const MAX_LENGTH = 30;
 // Marks don't count as characters, so the raw text needs its own cap.
 const MAX_RAW_LENGTH = 120;
 const PHONE_DIGITS = 7;
+// Characters that show nothing (joiners, zero-width and filler characters, emoji selectors).
+const INVISIBLE =
+  /[\u00AD\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200D\u2060-\u2064\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0]/g;
 
 export type NameCheck = { readonly ok: true; readonly name: string } | { readonly ok: false; readonly error: string };
 
 export function validateName(raw: string): NameCheck {
   const name = raw
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+    .replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (countPersianGraphemes(name.replace(/[\u200C\u200D]/g, "").trim()) < MIN_LENGTH) {
+  if (countPersianGraphemes(name.replace(INVISIBLE, "").trim()) < MIN_LENGTH) {
     return { ok: false, error: "نام باید دست‌کم ۲ نویسه باشد." };
   }
   if (name.length > MAX_RAW_LENGTH || countPersianGraphemes(name) > MAX_LENGTH) {

@@ -85,7 +85,10 @@ export function saveProfile(profile: LocalProfile): void {
 
 export function editProfile(edit: ProfileIdentity & { readonly hidden: boolean }): void {
   const { name, emoji, hidden } = edit;
-  saveProfile({ ...loadProfile(), name, emoji, hidden, editedAt: Date.now(), dirty: true, adopting: false, cardSeen: true });
+  const current = loadProfile();
+  // The newest edit wins in the cloud, so a device whose clock is behind must still date it later.
+  const editedAt = Math.max(Date.now(), current.editedAt + 1);
+  saveProfile({ ...current, name, emoji, hidden, editedAt, dirty: true, adopting: false, cardSeen: true });
 }
 
 export function markCardSeen(): void {

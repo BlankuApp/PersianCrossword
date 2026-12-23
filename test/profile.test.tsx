@@ -71,6 +71,13 @@ describe("device profile", () => {
     expect(loadProfile().editedAt).toBeGreaterThan(0);
   });
 
+  it("dates an edit after the one it replaces, even when this device's clock is behind", () => {
+    const later = Date.now() + 86_400_000;
+    saveProfile(profile({ editedAt: later }));
+    editProfile({ name: "سارا", emoji: "🐢", hidden: true });
+    expect(loadProfile().editedAt).toBeGreaterThan(later);
+  });
+
   it("does not count answering the card as an edit", () => {
     saveProfile(profile());
     markCardSeen();
