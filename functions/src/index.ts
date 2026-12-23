@@ -93,9 +93,14 @@ export const adminStats = onCall({ region: "us-central1", timeoutSeconds: 120, m
   const db = getFirestore();
   const [boards, ai] = await Promise.all([db.collectionGroup("meta").get(), db.collection("aiUsage").get()]);
   const scoreboards = new Map<string, Record<string, ScoreboardEntry>>();
+  const nicknames = new Map<string, string>();
   for (const doc of boards.docs) {
     const uid = doc.ref.parent.parent?.id;
     if (doc.id === "scoreboard" && uid) scoreboards.set(uid, (doc.get("puzzles") ?? {}) as Record<string, ScoreboardEntry>);
+    // Players write this document themselves, so don't trust its shape or size.
+    const name: unknown = doc.id === "profile" ? doc.get("name") : undefined;
+    if (uid && typeof name === "string") nicknames.set(uid, name.slice(0, 60));
   }
-  return buildStats(users, scoreboards, new Map(ai.docs.map((d) => [d.id, d.data()])), Date.now());
+  const named = users.map((u) => ({ ...u, nickname: nicknames.get(u.uid) }));
+  return buildStats(named, scoreboards, new Map(ai.docs.map((d) => [d.id, d.data()])), Date.now());
 });

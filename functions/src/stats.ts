@@ -6,6 +6,7 @@ export interface StatsUserInput {
   readonly uid: string;
   readonly email?: string | undefined;
   readonly name?: string | undefined;
+  readonly nickname?: string | undefined; // the name players chose or were given (meta/profile)
   readonly provider: string; // "anonymous", "google.com", "password", …
   readonly createdAt: number;
   readonly lastActiveAt: number;
@@ -35,6 +36,7 @@ export interface PuzzleStats {
 
 export interface UserRow {
   readonly name: string;
+  readonly nickname: string;
   readonly email: string;
   readonly provider: string;
   readonly createdAt: number;
@@ -112,7 +114,7 @@ export function buildStats(
     totalSolves += solved;
     if (played) playersEver++;
     return {
-      name: u.name ?? "", email: u.email ?? "", provider: u.provider,
+      name: u.name ?? "", nickname: u.nickname ?? "", email: u.email ?? "", provider: u.provider,
       createdAt: u.createdAt, lastActiveAt: u.lastActiveAt, played, solved, aiToday: aiCount(u.uid),
     };
   });

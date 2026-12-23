@@ -9,7 +9,7 @@ describe("buildStats", () => {
     const stats = buildStats(
       [
         { uid: "a", email: "a@x.com", name: "A", provider: "google.com", createdAt: now - 2 * hour, lastActiveAt: now - hour },
-        { uid: "b", provider: "anonymous", createdAt: now - 40 * 24 * hour, lastActiveAt: now - 10 * 24 * hour },
+        { uid: "b", nickname: "پنگوئن خوش‌تیپ ۴۱", provider: "anonymous", createdAt: now - 40 * 24 * hour, lastActiveAt: now - 10 * 24 * hour },
       ],
       new Map([
         ["a", { p1: { status: "done", percent: 100, playedAt: now - hour, solvedAt: now - hour }, p2: { status: "new" } }],
@@ -27,5 +27,6 @@ describe("buildStats", () => {
     expect(stats.daily.at(-1)).toEqual({ day: "2026-10-15", signups: 1, players: 1, solves: 1 });
     expect(stats.daily.find((d) => d.day === "2026-10-05")).toMatchObject({ players: 1 });
     expect(stats.users.map((u) => [u.email, u.played, u.solved, u.aiToday])).toEqual([["a@x.com", 1, 1, 3], ["", 1, 0, 0]]);
+    expect(stats.users.map((u) => u.nickname)).toEqual(["", "پنگوئن خوش‌تیپ ۴۱"]);
   });
 });
