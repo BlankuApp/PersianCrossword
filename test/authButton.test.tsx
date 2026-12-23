@@ -303,6 +303,39 @@ describe("AuthButton", () => {
     expect(screen.getByRole("textbox", { name: "نام" })).toHaveValue("سارا");
   });
 
+  it("keeps an open sign-in dialog and what was typed when the background guest account arrives", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<AuthButton />);
+    await user.click(screen.getByRole("button", { name: "ورود" }));
+    await fillEmailForm(user);
+    authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
+    rerender(<AuthButton />);
+    expect(screen.getByLabelText("ایمیل")).toHaveValue("reader@example.com");
+    expect(screen.getByLabelText("رمز عبور")).toHaveValue("secret12");
+    await user.click(screen.getByRole("button", { name: "ورود با ایمیل" }));
+    await waitFor(() => expect(firebaseMocks.signInWithEmail).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "ورود" })).not.toBeInTheDocument();
+  });
+
+  it("forgets an open sign-in dialog once a real account arrives", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<AuthButton />);
+    await user.click(screen.getByRole("button", { name: "ورود" }));
+    await fillEmailForm(user);
+    authState.user = { uid: "u1", isAnonymous: false, displayName: null, email: null, providerData: [] };
+    rerender(<AuthButton />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
+    rerender(<AuthButton />);
+    expect(screen.queryByRole("button", { name: "ورود" })).not.toBeInTheDocument();
+    authState.user = null;
+    rerender(<AuthButton />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "ورود" }));
+    expect(screen.getByLabelText("رمز عبور")).toHaveValue("");
+  });
+
   it("signs out the current user", async () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر آزمایشی", email: null, providerData: [] };
     const user = userEvent.setup();

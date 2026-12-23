@@ -411,19 +411,23 @@ function authErrorMessage(error: unknown): string {
 }
 
 // The menu keeps its place when the account behind it changes, or a name being typed in it
-// would vanish the moment the background guest account arrives.
+// would vanish the moment the background guest account arrives. An open sign-in dialog stays for
+// the same reason.
 export function AuthButton(props: AuthButtonProps) {
   const { user } = useAuth();
-  const signedIn = props.allowGuestUpgrade ? isRealUser(user) : user !== null;
+  const [signingIn, setSigningIn] = useState(false);
+  const signedIn = props.allowGuestUpgrade || signingIn ? isRealUser(user) : user !== null;
   return (
     <>
       {props.allowGuestUpgrade ? null : <UserMenu />}
-      {signedIn ? null : <SignInButton {...props} />}
+      {signedIn ? null : <SignInButton {...props} onOpenChange={setSigningIn} />}
     </>
   );
 }
 
-function SignInButton({ className, initialMode = "signin", label = "ورود" }: AuthButtonProps) {
+function SignInButton({ className, initialMode = "signin", label = "ورود", onOpenChange }: AuthButtonProps & {
+  onOpenChange: (open: boolean) => void;
+}) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<EmailMode>(initialMode);
@@ -437,7 +441,15 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
   const waiting = busy || guestPending;
 
   // See guestSession.ts: a guest account must not turn up in the middle of a sign-in.
-  useEffect(() => (open ? holdGuest() : undefined), [open]);
+  useEffect(() => {
+    if (!open) return;
+    const release = holdGuest();
+    onOpenChange(true);
+    return () => {
+      release();
+      onOpenChange(false);
+    };
+  }, [open, onOpenChange]);
 
   function chooseMode(nextMode: EmailMode) {
     setMode(nextMode);
