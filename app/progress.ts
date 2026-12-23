@@ -186,6 +186,11 @@ export function countUnsent(): number {
   return Object.values(loadMirror().entries).filter((entry) => entry.dirty).length;
 }
 
+// A puzzle merely opened doesn't count; one with letters does.
+export function hasStartedPuzzle(): boolean {
+  return Object.values(loadMirror().entries).some((entry) => entry.status !== "new");
+}
+
 export function localProgressIds(): string[] {
   return Object.keys(window.localStorage)
     .filter((key) => key.startsWith(STORAGE_PREFIX))

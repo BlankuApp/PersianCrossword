@@ -27,6 +27,7 @@ vi.mock("../app/gemini", async (importOriginal) => {
 
 import { QuotaError } from "../app/gemini";
 import { ClueAiButton } from "../app/components/ClueAiDialog";
+import { loadProgress, saveMirror, saveProgress } from "../app/progress";
 import { ActiveClue } from "../app/components/CluePanel";
 import type { Slot } from "../src/types";
 
@@ -68,6 +69,23 @@ describe("ClueAiButton", () => {
     expect(await screen.findByText("تهران")).toBeInTheDocument();
     expect(mocks.signInAnonymously).toHaveBeenCalledOnce();
     expect(mocks.streamFreeAi).toHaveBeenCalledOnce();
+  });
+
+  it("asks a player whose session ended to sign in, keeping their letters, then answers", async () => {
+    saveProgress("p1", { cells: { "0,0": "م" } });
+    saveMirror({ owner: "u1", ownerAnonymous: false, entries: {} });
+    const user = renderButton();
+    await user.click(screen.getByRole("button", { name: /از هوشواره بپرس/ }));
+
+    expect(await screen.findByText("نشست حساب شما تمام شده است. لطفاً دوباره وارد شوید.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ورود" })).toBeInTheDocument();
+    expect(mocks.signInAnonymously).not.toHaveBeenCalled();
+    expect(loadProgress("p1").cells).toEqual({ "0,0": "م" });
+
+    fakeAuth.currentUser = { uid: "u1" };
+    authCtx.user = { uid: "u1", isAnonymous: false };
+    user.rerender();
+    expect(await screen.findByText("تهران")).toBeInTheDocument();
   });
 
   it("does not sign in again when already signed in", async () => {

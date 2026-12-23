@@ -3,8 +3,9 @@ import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "fireb
 import { auth } from "./firebase";
 import { claimDevice, isOfflineError, pushDirty, syncProgress } from "./cloudProgress";
 import { syncProfile } from "./cloudProfile";
+import { ensureGuest } from "./guestSession";
 import { loadProfile, resetProfile } from "./profile";
-import { clearLocalProgress, countUnsent } from "./progress";
+import { clearLocalProgress, countUnsent, hasStartedPuzzle, loadMirror } from "./progress";
 
 export interface SyncStatus {
   // synced: nothing waiting; pending: changes queued for upload; offline/error: the last try failed.
@@ -62,7 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const run = useCallback(async (task: (uid: string) => Promise<boolean>) => {
     const current = userRef.current;
-    if (!current) return;
+    if (!current) {
+      // Signing in calls the listener below, which syncs. A failed try waits for the next call here.
+      if (hasStartedPuzzle()) void ensureGuest();
+      return;
+    }
     let kind: SyncStatus["kind"] = "synced";
     try {
       if (await task(current.uid)) setSyncVersion((v) => v + 1);
@@ -80,16 +85,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     return onAuthStateChanged(auth, (nextUser) => {
       userRef.current = nextUser;
+      // A guest account made just now has nothing in the cloud to wait for.
+      const newGuest = nextUser?.isAnonymous === true && loadMirror().owner !== nextUser.uid;
       if (nextUser) claimDevice(nextUser.uid, nextUser.isAnonymous);
       setUser(nextUser);
       setIsAdmin(false);
       setLoading(false);
-      setProgressReady(!nextUser);
-      if (nextUser) {
-        void syncNow().then(() => {
-          if (userRef.current === nextUser) setProgressReady(true);
-        });
-      }
+      setProgressReady(!nextUser || newGuest);
+      void syncNow().then(() => {
+        if (userRef.current === nextUser) setProgressReady(true);
+      });
       if (nextUser && !nextUser.isAnonymous) {
         // A fresh token picks up a claim granted since the last sign-in; offline, the cached one.
         nextUser

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 interface MockUser {
@@ -44,7 +44,8 @@ vi.mock("../app/AuthContext", () => ({
   }),
 }));
 
-vi.mock("../app/firebase", () => ({ auth: { name: "test-auth" }, functions: {} }));
+const fakeAuth = vi.hoisted(() => ({ name: "test-auth", currentUser: null, authStateReady: async () => {} }));
+vi.mock("../app/firebase", () => ({ auth: fakeAuth, functions: {} }));
 vi.mock("../app/support/supportApi", () => ({
   isRealUser: (user: MockUser | null) => user !== null && !user.isAnonymous,
   subscribeOwnThreads: () => () => {},
@@ -71,6 +72,8 @@ vi.mock("firebase/auth", () => ({
 }));
 
 import { AuthButton } from "../app/components/AuthButton";
+import { ensureGuest } from "../app/guestSession";
+import { saveMirror } from "../app/progress";
 
 async function openDialog() {
   const user = userEvent.setup();
@@ -126,7 +129,7 @@ describe("AuthButton", () => {
     await waitFor(() => expect(nativeAuthMocks.signInWithGoogle).toHaveBeenCalledWith({ skipNativeAuth: true }));
     expect(firebaseMocks.googleCredential).toHaveBeenCalledWith("native-token");
     expect(firebaseMocks.signInWithCredential).toHaveBeenCalledWith(
-      { name: "test-auth" },
+      fakeAuth,
       { providerId: "google.com" },
     );
   });
@@ -137,7 +140,7 @@ describe("AuthButton", () => {
     await user.click(screen.getByRole("button", { name: "ورود با ایمیل" }));
 
     await waitFor(() => expect(firebaseMocks.signInWithEmail).toHaveBeenCalledWith(
-      { name: "test-auth" },
+      fakeAuth,
       "reader@example.com",
       "secret12",
     ));
@@ -151,7 +154,7 @@ describe("AuthButton", () => {
     await user.click(screen.getByRole("button", { name: "ساخت حساب" }));
 
     await waitFor(() => expect(firebaseMocks.createUser).toHaveBeenCalledWith(
-      { name: "test-auth" },
+      fakeAuth,
       "reader@example.com",
       "secret12",
     ));
@@ -174,7 +177,7 @@ describe("AuthButton", () => {
     await user.click(screen.getByRole("button", { name: "ارسال پیوند بازنشانی" }));
 
     await waitFor(() => expect(firebaseMocks.resetPassword).toHaveBeenCalledWith(
-      { name: "test-auth" },
+      fakeAuth,
       "reader@example.com",
     ));
     expect(screen.getByRole("status")).toHaveTextContent("پیوند بازنشانی");
@@ -184,8 +187,52 @@ describe("AuthButton", () => {
     const user = await openDialog();
     await user.click(screen.getByRole("button", { name: "ادامه به‌عنوان مهمان" }));
 
-    await waitFor(() => expect(firebaseMocks.signInAnonymously).toHaveBeenCalledWith({ name: "test-auth" }));
+    await waitFor(() => expect(firebaseMocks.signInAnonymously).toHaveBeenCalledWith(fakeAuth));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("waits for a background guest attempt before offering to sign in", async () => {
+    let finish = () => {};
+    firebaseMocks.signInAnonymously.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    const attempt = ensureGuest();
+    await openDialog();
+    expect(screen.getByRole("button", { name: "ورود با گوگل" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "ورود با ایمیل" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("لطفاً صبر کنید…");
+    await act(async () => {
+      finish();
+      await attempt;
+    });
+    expect(screen.getByRole("button", { name: "ورود با گوگل" })).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("starts no guest attempt while the dialog is open or a sign-in is still running", async () => {
+    let finish = () => {};
+    firebaseMocks.signInWithPopup.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    const { unmount } = render(<AuthButton />);
+    await user.click(screen.getByRole("button", { name: "ورود" }));
+    expect(await ensureGuest()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "ورود با گوگل" }));
+    unmount();
+    expect(await ensureGuest()).toBe(false);
+    await act(async () => finish());
+    expect(await ensureGuest()).toBe(true);
+  });
+
+  it("offers no guest account over a real account's letters", async () => {
+    saveMirror({ owner: "u1", ownerAnonymous: false, entries: {} });
+    await openDialog();
+    expect(screen.queryByRole("button", { name: "ادامه به‌عنوان مهمان" })).not.toBeInTheDocument();
+  });
+
+  it("offers no guest account to a guest", async () => {
+    authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
+    const user = userEvent.setup();
+    render(<AuthButton allowGuestUpgrade label="ورود یا ساخت حساب" />);
+    await user.click(screen.getByRole("button", { name: "ورود یا ساخت حساب" }));
+    expect(screen.queryByRole("button", { name: "ادامه به‌عنوان مهمان" })).not.toBeInTheDocument();
   });
 
   it("shows a localized authentication error without closing", async () => {

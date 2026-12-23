@@ -18,6 +18,7 @@ import { listPuzzles } from "../puzzleLibrary";
 import { loadGeminiKey, loadMirror, saveGeminiKey } from "../progress";
 import { puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
+import { canBeGuest, holdGuest, useGuestPending } from "../guestSession";
 import { isRealUser, subscribeOwnThreads } from "../support/supportApi";
 
 type EmailMode = "signin" | "signup" | "reset";
@@ -405,6 +406,11 @@ export function AuthButton({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const isNative = Capacitor.isNativePlatform();
+  const guestPending = useGuestPending();
+  const waiting = busy || guestPending;
+
+  // See guestSession.ts: a guest account must not turn up in the middle of a sign-in.
+  useEffect(() => (open ? holdGuest() : undefined), [open]);
 
   function chooseMode(nextMode: EmailMode) {
     setMode(nextMode);
@@ -416,6 +422,8 @@ export function AuthButton({
     setBusy(true);
     setError(null);
     setNotice(null);
+    // Held separately: the dialog can be closed while Google's window is still open.
+    const release = holdGuest();
     try {
       await action();
       if (closeOnSuccess) setOpen(false);
@@ -424,6 +432,7 @@ export function AuthButton({
       setError(authErrorMessage(authError));
       return false;
     } finally {
+      release();
       setBusy(false);
     }
   }
@@ -522,7 +531,7 @@ export function AuthButton({
                 type="button"
                 className="auth-btn auth-btn-block auth-google-btn"
                 onClick={handleGoogleSignIn}
-                disabled={busy}
+                disabled={waiting}
               >
                 ورود با گوگل
               </button>
@@ -557,7 +566,7 @@ export function AuthButton({
                   </>
                 )}
 
-                <button type="submit" className="auth-btn auth-btn-block auth-primary-btn" disabled={busy}>
+                <button type="submit" className="auth-btn auth-btn-block auth-primary-btn" disabled={waiting}>
                   {busy
                     ? "لطفاً صبر کنید…"
                     : mode === "signup"
@@ -568,6 +577,7 @@ export function AuthButton({
                 </button>
               </form>
 
+              {guestPending && !busy ? <p className="auth-notice" role="status">لطفاً صبر کنید…</p> : null}
               {error && <p className="auth-error" role="alert">{error}</p>}
               {notice && <p className="auth-notice" role="status">{notice}</p>}
 
@@ -585,14 +595,16 @@ export function AuthButton({
                 )}
               </div>
 
-              <button
-                type="button"
-                className="auth-btn auth-btn-block auth-guest-btn"
-                onClick={handleGuestSignIn}
-                disabled={busy}
-              >
-                ادامه به‌عنوان مهمان
-              </button>
+              {!user && canBeGuest() ? (
+                <button
+                  type="button"
+                  className="auth-btn auth-btn-block auth-guest-btn"
+                  onClick={handleGuestSignIn}
+                  disabled={waiting}
+                >
+                  ادامه به‌عنوان مهمان
+                </button>
+              ) : null}
             </div>
           </div>,
           document.body,
