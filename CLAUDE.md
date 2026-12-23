@@ -102,6 +102,12 @@ Progress sync (`app/cloudProgress.ts`):
   `persian-crossword-sync` (the "mirror", `app/progress.ts`). Edits mark the mirror dirty; the push happens later.
 - `users/{uid}/puzzles/{id}` is the pre-scoreboard layout: imported once when no scoreboard exists, then
   left as a backup. Old app builds still write there only.
+- Player profile (random Persian name + emoji, `app/profileNames.ts`): made on the device at first launch
+  (`localStorage` `persian-crossword-profile`, `app/profile.ts`), merged with `users/{uid}/meta/profile` on every
+  sync (`app/cloudProfile.ts`). `mergedFrom` lists guest uids whose progress moved into the account, so public lists
+  can skip those leftovers. The Google name/email is never copied into it.
+- Guest accounts are made in the background once a puzzle has letters, only through `app/guestSession.ts`: signing in
+  as a guest over a real account's leftover letters makes `claimDevice` wipe them.
 
 Security rules live in `firestore.rules` (owner-only `users/{uid}/**`; public read + admin write of `catalog/*`
 and `puzzlePacks/*`; admin-only `drafts/*`; everything else denied) and `storage.rules` (public get, no list,
