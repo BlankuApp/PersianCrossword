@@ -34,6 +34,7 @@ vi.mock("../app/AuthContext", () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
+vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: async () => {} }));
 vi.mock("../app/puzzleLibrary", () => ({
   usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }),
   getPuzzleById: (id: string) => id === "sample-10x10-garden" ? { id, ...catalogPuzzle } : undefined,

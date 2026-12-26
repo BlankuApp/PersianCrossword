@@ -3187,6 +3187,137 @@ button.tray-tile:disabled::after {
   gap: 8px;
 }
 
+/* Player lists (home strip and Anar garden) */
+
+.community-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+
+.community-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.community-card h2 {
+  margin: 0;
+  color: #4f3e40;
+  font-size: 0.95rem;
+}
+
+.community-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.community-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: -10px 0 -8px;
+  padding: 0 4px;
+  color: var(--brand-strong);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.community-more:hover {
+  text-decoration: underline;
+}
+
+.community-puzzle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+}
+
+.community-puzzle .auth-btn {
+  min-height: 44px;
+  margin-inline-start: auto;
+  text-decoration: none;
+}
+
+.leader-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leader-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.leader-list > .leader-row:first-child {
+  border-top: 0;
+}
+
+.leader-row .auth-avatar {
+  flex: none;
+}
+
+.leader-rank {
+  flex: none;
+  min-width: 1.6em;
+  color: var(--brand-strong);
+  font-weight: 700;
+  text-align: center;
+}
+
+.leader-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leader-points {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.leader-own {
+  border-top-color: transparent;
+  border-radius: 8px;
+  background: var(--brand-soft);
+}
+
+.leader-own .auth-avatar {
+  background: #fff;
+}
+
+.leader-own .leader-points {
+  color: var(--ink);
+}
+
+.leader-note {
+  margin: 8px 6px 2px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 860px) {
+  .community-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .list-controls {
   display: flex;
   flex-direction: column;

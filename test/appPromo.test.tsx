@@ -10,6 +10,7 @@ vi.mock("@capacitor/core", async (importOriginal) => {
 });
 vi.mock("../app/AuthContext", () => ({ useAuth: () => ({ user: null, loading: true, syncVersion: 0 }) }));
 vi.mock("../app/components/AuthButton", () => ({ AuthButton: () => null }));
+vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: async () => {} }));
 vi.mock("../app/puzzleLibrary", () => ({ listPuzzles: () => [], usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }) }));
 
 import { HomePage } from "../app/pages/HomePage";
