@@ -1780,6 +1780,11 @@ button.tray-tile:disabled::after {
   line-height: 1;
 }
 
+.emoji {
+  display: block;
+  overflow: visible;
+}
+
 .auth-avatar-lg {
   flex: none;
   width: 56px;

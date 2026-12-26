@@ -1,4 +1,5 @@
 import type { ProfileIdentity } from "../profileNames";
+import { Emoji } from "./Emoji";
 
 interface ProfileCardProps {
   readonly profile: ProfileIdentity;
@@ -10,7 +11,7 @@ interface ProfileCardProps {
 export function ProfileCard({ profile, onAccept, onEdit }: ProfileCardProps) {
   return (
     <section className="app-promo profile-card" aria-label="نام شما در جدول انار">
-      <span className="auth-avatar auth-avatar-lg" aria-hidden="true">{profile.emoji}</span>
+      <span className="auth-avatar auth-avatar-lg" aria-hidden="true"><Emoji>{profile.emoji}</Emoji></span>
       <div className="app-promo-text">
         <p>نام شما در جدول انار:</p>
         <h2>{profile.name}</h2>
