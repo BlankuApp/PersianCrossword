@@ -16,6 +16,7 @@ const authState = vi.hoisted(() => ({
   loading: false,
   isAdmin: false,
   signOut: vi.fn(),
+  deleteAccount: vi.fn(),
   syncNow: vi.fn(),
   syncStatus: { kind: "synced", unsent: 0 } as { kind: "synced" | "pending" | "offline" | "error"; unsent: number },
 }));
@@ -40,6 +41,7 @@ vi.mock("../app/AuthContext", () => ({
     loading: authState.loading,
     isAdmin: authState.isAdmin,
     signOut: authState.signOut,
+    deleteAccount: authState.deleteAccount,
     syncNow: authState.syncNow,
     syncStatus: authState.syncStatus,
     syncVersion: 0,
@@ -445,6 +447,28 @@ describe("AuthButton", () => {
     expect(keyInput).toHaveValue("");
     expect(screen.queryByRole("button", { name: "پاک کردن کلید" })).not.toBeInTheDocument();
     expect(screen.getByText("کلید هوشواره پاک شد.")).toBeInTheDocument();
+    confirmSpy.mockRestore();
+  });
+
+  it("deletes the account only after confirmation, and says when it did not work", async () => {
+    authState.user = { uid: "u1", isAnonymous: false, displayName: null, email: null, providerData: [] };
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    authState.deleteAccount.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(<UserMenu />);
+    await user.click(screen.getByRole("button", { name: ACCOUNT }));
+    await user.click(screen.getByRole("tab", { name: "تنظیمات حساب" }));
+    const button = screen.getByRole("button", { name: "حذف حساب" });
+
+    await user.click(button);
+    expect(authState.deleteAccount).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("حذف حساب کامل نشد");
+
+    await user.click(button);
+    expect(await screen.findByText("حساب و اطلاعات شما پاک شد.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     confirmSpy.mockRestore();
   });
 

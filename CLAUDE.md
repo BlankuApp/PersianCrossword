@@ -106,6 +106,8 @@ Progress sync (`app/cloudProgress.ts`):
   (`localStorage` `persian-crossword-profile`, `app/profile.ts`), merged with `users/{uid}/meta/profile` on every
   sync (`app/cloudProfile.ts`). `mergedFrom` lists guest uids whose progress moved into the account, so public lists
   can skip those leftovers. The Google name/email is never copied into it.
+- Account deletion (`functions/src/account.ts`, "حذف حساب" in the account menu): anything new stored per user must also be
+  removed there and listed in `public/delete-account.html`, the page Google Play's Data safety form links to.
 - Guest accounts are made in the background once a puzzle has letters, only through `app/guestSession.ts`: signing in
   as a guest over a real account's leftover letters makes `claimDevice` wipe them.
 

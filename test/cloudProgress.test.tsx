@@ -67,6 +67,9 @@ const authMock = vi.hoisted(() => ({
   signInAnonymously: vi.fn(),
 }));
 
+const callable = vi.hoisted(() => vi.fn());
+vi.mock("firebase/functions", () => ({ getFunctions: () => ({}), httpsCallable: (_: unknown, name: string) => () => callable(name) }));
+
 vi.mock("firebase/auth", () => ({
   getAuth: () => ({ currentUser: null, authStateReady: async () => {} }),
   signInAnonymously: authMock.signInAnonymously,
@@ -460,6 +463,47 @@ describe("sign-out", () => {
     fake.broken = "users/uid1/meta/profile";
     await act(async () => window.dispatchEvent(new Event("online")));
     expect(screen.getByRole("button")).toHaveTextContent("synced");
+  });
+});
+
+describe("account deletion", () => {
+  function Probe() {
+    const { deleteAccount } = useAuth();
+    return <button type="button" onClick={() => void deleteAccount().catch(() => {})}>delete</button>;
+  }
+  async function start(isAnonymous: boolean) {
+    saveProgress("p1", { cells: { "0,0": "م" } });
+    saveMirror({ owner: "uid1", ownerAnonymous: isAnonymous, entries: { p1: entry({ v: 0, dirty: true }) } });
+    fake.offline = true;
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await act(async () => authMock.listener?.({ uid: "uid1", isAnonymous, getIdTokenResult: async () => ({ claims: {} }) }));
+    fake.offline = false;
+  }
+
+  it.each([false, true])("uploads nothing meanwhile and leaves the device clean (guest: %s)", async (guest) => {
+    await start(guest);
+    callable.mockImplementation(async () => {
+      window.dispatchEvent(new Event("online"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(callable).toHaveBeenCalledWith("deleteAccount");
+    expect(authMock.signOut).toHaveBeenCalledOnce();
+    expect(fake.store.size).toBe(0);
+    expect(loadProgress("p1").cells).toEqual({});
+    expect(loadMirror().owner).toBeNull();
+  });
+
+  it("keeps the letters and goes on syncing when the server fails", async () => {
+    await start(false);
+    callable.mockRejectedValue(new Error("unavailable"));
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(authMock.signOut).not.toHaveBeenCalled();
+    expect(loadProgress("p1").cells).toEqual({ "0,0": "م" });
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(cloudCells("p1")).toEqual({ "0,0": "م" });
   });
 });
 

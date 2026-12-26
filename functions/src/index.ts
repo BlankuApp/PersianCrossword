@@ -10,6 +10,7 @@ import { getAuth } from "firebase-admin/auth";
 
 initializeApp();
 export { createSupportThread, replySupportThread, setSupportStatus, markSupportRead } from "./support.js";
+export { deleteAccount } from "./account.js";
 const GEMINI_KEY = defineSecret("GEMINI_KEY");
 
 export const extractPuzzlePhoto = onCall(

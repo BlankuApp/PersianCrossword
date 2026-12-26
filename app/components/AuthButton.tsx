@@ -80,12 +80,13 @@ function syncStatusText({ kind, unsent }: SyncStatus): string {
 export function UserMenu() {
   const { name, emoji } = useProfile();
   const [editingName, setEditingName] = useState(false);
-  const { user, loading, isAdmin, signOut, syncVersion, syncStatus, syncNow } = useAuth();
+  const { user, loading, isAdmin, signOut, deleteAccount, syncVersion, syncStatus, syncNow } = useAuth();
   // Until the saved session is restored, the device's own record keeps a real account from looking like a guest.
   const guest = loading ? canBeGuest() : !isRealUser(user);
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<UserMenuTab>("activity");
   const [signingOut, setSigningOut] = useState(false);
+  const [deletion, setDeletion] = useState<"running" | "failed" | "done" | null>(null);
   const [savedGeminiKey, setSavedGeminiKey] = useState(loadGeminiKey);
   const [geminiKey, setGeminiKey] = useState(savedGeminiKey);
   const [keyNotice, setKeyNotice] = useState<string | null>(null);
@@ -128,8 +129,20 @@ export function UserMenu() {
     }
   }
 
+  async function handleDeleteAccount() {
+    if (!window.confirm("حساب، پیشرفت جدول‌ها، نام مستعار و پیام‌های پشتیبانی شما برای همیشه پاک می‌شود. این کار برگشت‌پذیر نیست. حساب حذف شود؟")) return;
+    setDeletion("running");
+    try {
+      await deleteAccount();
+      setDeletion("done");
+    } catch {
+      setDeletion("failed");
+    }
+  }
+
   function handleMenuToggle() {
     if (!open) {
+      if (deletion !== "running") setDeletion(null);
       const storedKey = loadGeminiKey();
       setActiveTab("activity");
       setSavedGeminiKey(storedKey);
@@ -366,6 +379,22 @@ export function UserMenu() {
                   وارد کنید. کلید فقط در همین مرورگر ذخیره می‌شود.
                 </p>
               </div>
+
+              {user ? (
+                <div className="auth-delete-section">
+                  <button type="button" className="auth-clear-key" onClick={handleDeleteAccount} disabled={deletion === "running" || signingOut}>
+                    {deletion === "running" ? "در حال حذف…" : "حذف حساب"}
+                  </button>
+                  <p className="auth-gemini-hint">
+                    حساب و همهٔ اطلاعات آن برای همیشه پاک می‌شود.{" "}
+                    <a href="https://blankuapp.github.io/PersianCrossword/delete-account.html" target="_blank" rel="noopener">چه چیزهایی پاک می‌شود؟</a>
+                  </p>
+                  {deletion === "failed" ? (
+                    <p className="auth-error" role="alert">حذف حساب کامل نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</p>
+                  ) : null}
+                </div>
+              ) : null}
+              {deletion === "done" ? <div className="auth-delete-section"><p className="auth-key-notice" role="status">حساب و اطلاعات شما پاک شد.</p></div> : null}
             </div>
 
             {/* A guest account can't be signed back into, so a guest isn't offered a way out of it. */}
@@ -374,7 +403,7 @@ export function UserMenu() {
                 type="button"
                 className="auth-btn auth-signout-btn"
                 onClick={handleSignOut}
-                disabled={signingOut}
+                disabled={signingOut || deletion === "running"}
               >
                 <LogOut size={16} strokeWidth={2} aria-hidden="true" />
                 {signingOut ? "در حال ذخیره…" : "خروج از حساب"}
