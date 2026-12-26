@@ -14,12 +14,13 @@ describe("support routes and hardware back", () => {
   it("parses contact, support and encoded support thread links safely", () => {
     expect(parseHash("#/contact")).toEqual({ name: "contact" });
     expect(parseHash("#/support")).toEqual({ name: "support" });
+    expect(parseHash("#/garden")).toEqual({ name: "garden" });
     expect(parseHash("#/support/thread/thread%20%2F%D8%A8")).toEqual({ name: "supportThread", id: "thread /ب" });
     expect(parseHash("#/support/thread/%")).toEqual({ name: "home" });
     expect(parseHash("#/support/thread/")).toEqual({ name: "home" });
   });
   it.each([
-    [{ name: "contact" }, "#/"], [{ name: "support" }, "#/"],
+    [{ name: "contact" }, "#/"], [{ name: "support" }, "#/"], [{ name: "garden" }, "#/"],
     [{ name: "supportThread", id: "t" }, "#/support"],
     [{ name: "puzzle", id: "p", slotId: "across:1" }, "#/"],
     [{ name: "admin" }, "#/"], [{ name: "draft", id: "d" }, "#/admin"],

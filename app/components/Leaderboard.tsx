@@ -48,11 +48,17 @@ function Own({ own, emoji }: { own: OwnRow; emoji: string }) {
   );
 }
 
-export function Leaderboard({ board, profile }: { readonly board: Board; readonly profile: ProfileIdentity }) {
+interface LeaderboardProps {
+  readonly board: Board;
+  readonly profile: ProfileIdentity;
+  readonly podium?: boolean; // the first three side by side
+}
+
+export function Leaderboard({ board, profile, podium = false }: LeaderboardProps) {
   return (
     <>
       {board.rows.length > 0 && (
-        <ol className="leader-list">
+        <ol className={`leader-list${podium && board.rows.length >= 3 ? " leader-podium" : ""}`}>
           {board.rows.map((row, i) => {
             const own = i === board.ownIndex;
             return (

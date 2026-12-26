@@ -4,6 +4,7 @@ import { gridKey } from "./admin/gridKey";
 import { getPuzzleById, usePuzzleLibrary } from "./puzzleLibrary";
 import { refreshPuzzleCatalog } from "./puzzleSync";
 import { useHashRoute, useHardwareBackButton, navigate, goHome } from "./router";
+import { GardenPage } from "./pages/GardenPage";
 import { HomePage } from "./pages/HomePage";
 import { SolverPage, type PuzzleEditor } from "./pages/SolverPage";
 import { AuthProvider, useAuth } from "./AuthContext";
@@ -50,6 +51,7 @@ function AppRoutes() {
     }
   }, [route, ready]);
 
+  if (route.name === "garden") return <GardenPage />;
   if (route.name === "contact") return <ContactPage />;
   if (route.name === "support") return <SupportPage />;
   if (route.name === "supportThread") return <SupportPage threadId={route.id} />;

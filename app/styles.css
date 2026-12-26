@@ -3312,6 +3312,162 @@ button.tray-tile:disabled::after {
   font-size: 0.9rem;
 }
 
+/* The first three stand side by side, second and third around the first; the order read aloud
+   stays 1, 2, 3. */
+.leader-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 8px;
+  align-items: end;
+}
+
+.leader-podium > .leader-row {
+  grid-column: 1 / -1;
+}
+
+.leader-podium > .leader-row:nth-child(-n + 3) {
+  flex-direction: column;
+  grid-row: 1;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  text-align: center;
+}
+
+.leader-podium > .leader-row:nth-child(1) {
+  grid-column: 2;
+  padding-top: 18px;
+  padding-bottom: 26px;
+}
+
+.leader-podium > .leader-row:nth-child(2) {
+  grid-column: 1;
+  padding-bottom: 16px;
+}
+
+.leader-podium > .leader-row:nth-child(3) {
+  grid-column: 3;
+}
+
+.leader-podium > .leader-row:nth-child(-n + 3).leader-own {
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+
+.leader-podium > .leader-row:nth-child(-n + 3) .auth-avatar {
+  background: #fff;
+}
+
+.leader-podium > .leader-row:nth-child(-n + 3) .leader-name {
+  flex: none;
+  width: 100%;
+  font-size: 0.9rem;
+  white-space: normal;
+}
+
+.leader-podium > .leader-row:nth-child(-n + 3) .leader-points {
+  color: var(--ink);
+}
+
+.garden-shell {
+  max-width: 720px;
+}
+
+.garden-shell .community-card {
+  margin-bottom: 12px;
+}
+
+.garden-leaders-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.garden-tabs {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+
+.garden-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.garden-tabs button[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.garden-tabs button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.garden-rules {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+.garden-puzzle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 6px;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+
+h2 + .garden-puzzle {
+  border-top: 0;
+}
+
+.garden-puzzle:hover {
+  background: var(--brand-soft);
+}
+
+.garden-puzzle .leader-points {
+  margin-inline-start: auto;
+}
+
+.garden-newcomers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garden-newcomers li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.garden-updated {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 @media (max-width: 860px) {
   .community-strip {
     grid-template-columns: minmax(0, 1fr);
