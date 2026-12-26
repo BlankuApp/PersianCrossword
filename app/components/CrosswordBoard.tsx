@@ -39,6 +39,8 @@ interface CrosswordBoardProps {
   readonly showCluesOnHover?: boolean;
   readonly checkMode?: boolean;
   readonly solutionState?: CrosswordState | null;
+  /** Cell key of a square to point the player at (the practice tutorial). */
+  readonly guideKey?: string | undefined;
 }
 
 export function CrosswordBoard({
@@ -57,6 +59,7 @@ export function CrosswordBoard({
   showCluesOnHover,
   checkMode,
   solutionState,
+  guideKey,
 }: CrosswordBoardProps) {
   const [iconSet] = useState(blockIconSet);
   const blockIcons = useMemo(() => {
@@ -171,6 +174,7 @@ export function CrosswordBoard({
                 isSelected ? "cell-selected" : "",
                 correctness === "correct" ? "cell-correct" : "",
                 correctness === "incorrect" ? "cell-incorrect" : "",
+                key === guideKey ? "cell-guide" : "",
               ].join(" ")}
               aria-label={`ردیف ${row + 1} ستون ${col + 1}`}
               aria-describedby={slots.across || slots.down ? tooltipId : undefined}

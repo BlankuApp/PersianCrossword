@@ -1,211 +1,113 @@
-// Pure data + advance logic for the animated راهنما tutorial.
-// The demo grid is a 4×4 layout (RTL, col 0 = rightmost): across مرز fills
-// row 0's open cells and down مادر fills col 1, crossing at "0-1".
+// The راهنما practice puzzle and its steps: pure data and completion rules (UI: HelpTutorial).
+import { cellKey, compilePuzzle, createState } from "../src/index";
+import type { CellKey, Coord, CrosswordJson, CrosswordState, SlotId } from "../src/index";
+import { slotCellKeys, type Selection } from "./crosswordUi";
+import { normalizeGridDirection } from "./progress";
 
-// Cell ids are "{row}-{col}" in the RTL coord system (col 0 = rightmost).
-export type DemoCellId = `${number}-${number}`;
-export type DemoDirection = "across" | "down";
-
-export const DEMO_ROWS = 4;
-export const DEMO_COLS = 4;
-
-// true = block. Indexed [row][col] with col 0 = rightmost.
-export const DEMO_BLOCKS: readonly (readonly boolean[])[] = [
-  [true, false, false, false],
-  [false, false, false, false],
-  [false, false, true, true],
-  [true, false, false, false],
-];
-
-export const ACROSS_CELLS: readonly DemoCellId[] = ["0-1", "0-2", "0-3"]; // م ر ز
-export const DOWN_CELLS: readonly DemoCellId[] = ["0-1", "1-1", "2-1", "3-1"]; // م ا د ر
-export const CROSSING_CELL: DemoCellId = "0-1";
-
-// The demo's answers, for the check-mode colors.
-export const DEMO_SOLUTION: Readonly<Partial<Record<DemoCellId, string>>> = {
-  "0-1": "م",
-  "0-2": "ر",
-  "0-3": "ز",
-  "1-1": "ا",
-  "2-1": "د",
-  "3-1": "ر",
+// Four words in a ring, so finishing one always gives letters to the next. Rows are RTL.
+export const PRACTICE_JSON: CrosswordJson = {
+  version: 3,
+  grid: [
+    ["م", "ر", "ز"],
+    ["ا", "", "ن"],
+    ["د", "", "د"],
+    ["ر", "ا", "ه"],
+  ],
+  clues: {
+    horizontal: { "1": ["سرحد"], "4": ["جاده"] },
+    vertical: { "1": ["والده"], "3": ["جاندار"] },
+  },
 };
 
-export const ACROSS_CLUE = "سرحد";
-export const DOWN_CLUE = "والده";
+const boardJson = normalizeGridDirection(PRACTICE_JSON);
 
-// Fixed trays keep the animation stable. Each contains the answer's unique
-// letters plus decoys, just like the real clue trays.
-export const DEMO_TRAYS: Readonly<Record<DemoDirection, readonly string[]>> = {
-  across: ["ز", "ب", "م", "س", "ر"],
-  down: ["ر", "ب", "م", "س", "ا", "د"],
-};
+export const PRACTICE_PUZZLE = compilePuzzle(boardJson);
 
-export type HandTarget =
-  | { readonly kind: "cell"; readonly cell: DemoCellId }
-  | { readonly kind: "tray"; readonly direction: DemoDirection; readonly index: number }
-  | { readonly kind: "word-cell"; readonly direction: DemoDirection; readonly index: number }
-  | { readonly kind: "backspace" | "search" | "ai" | "clue"; readonly direction: DemoDirection }
-  | { readonly kind: "check-switch" }
-  | { readonly kind: "rest" };
+export const PRACTICE_SOLUTION = createState(PRACTICE_PUZZLE, {
+  cells: Object.fromEntries(
+    boardJson.grid.flatMap((row, r) =>
+      row.flatMap((letter, c) => (letter ? [[cellKey({ row: r, col: c }), letter] as const] : [])),
+    ),
+  ),
+});
 
-export interface DemoDrag {
-  readonly letter: string;
-  readonly direction: DemoDirection;
+const MARZ: SlotId = "R1-1";
+const MADAR: SlotId = "C1-1";
+const ZENDEH: SlotId = "C3-1";
+
+export interface PracticeProgress {
+  readonly state: CrosswordState;
+  readonly selection: Selection | undefined;
+  readonly hintUsed: boolean;
 }
 
-type DemoLetters = Readonly<Partial<Record<DemoCellId, string>>>;
-
-// Every frame is an absolute snapshot of the whole visual state, so jumping
-// to any step via a dot is just {stepIndex, frameIndex: 0} — nothing accumulates.
-// Each answer row's target box (outlined) is derived: its first empty box, as in the app.
-export interface DemoFrame {
-  readonly holdMs: number;
-  readonly hand: HandTarget;
-  readonly tap: boolean;
-  readonly showHighlights: boolean;
-  readonly showClues: boolean;
-  readonly selected: DemoCellId | null;
-  readonly letters: DemoLetters;
-  readonly highlightClues?: boolean;
-  readonly checkOn?: boolean;
-  readonly drag?: DemoDrag;
-  readonly dropTarget?: {
-    readonly direction: DemoDirection;
-    readonly index: number;
-  };
-}
-
-export interface TutorialStep {
-  readonly id: string;
+export interface PracticeStep {
+  readonly id: "select" | "write" | "fix" | "hint" | "finish";
   readonly message: string;
-  readonly frames: readonly DemoFrame[];
+  readonly praise: string;
+  /** The board square (LTR, col 0 = leftmost) this step is about; the last step has none of its own. */
+  readonly cell?: Coord;
+  /** Letters the step sets (or clears) when it starts, whatever the player did before. */
+  readonly start?: Readonly<Record<CellKey, string | null>>;
+  readonly isDone: (progress: PracticeProgress) => boolean;
 }
 
-export interface PlaybackPos {
-  readonly stepIndex: number;
-  readonly frameIndex: number;
-}
+const isSolved = (state: CrosswordState, slotId: SlotId) => state.checkSlot(slotId) === "correct";
 
-const REST: HandTarget = { kind: "rest" };
-const CROSS: HandTarget = { kind: "cell", cell: CROSSING_CELL };
-const CHECK_SWITCH: HandTarget = { kind: "check-switch" };
-
-function tray(direction: DemoDirection, index: number): HandTarget {
-  return { kind: "tray", direction, index };
-}
-
-function wordCell(direction: DemoDirection, index: number): HandTarget {
-  return { kind: "word-cell", direction, index };
-}
-
-function onClue(kind: "backspace" | "search" | "ai" | "clue", direction: DemoDirection): HandTarget {
-  return { kind, direction };
-}
-
-// A frame after the first step: crossing cell selected, both clues showing. The selection
-// never moves while letters are placed — just like the real clue panel.
-function frame(holdMs: number, hand: HandTarget, letters: DemoLetters, extra: Partial<DemoFrame> = {}): DemoFrame {
-  return { holdMs, hand, tap: false, showHighlights: true, showClues: true, selected: CROSSING_CELL, letters, ...extra };
-}
-
-// Hover over a target, then press it. The press's effect shows in the frame after.
-function press(hand: HandTarget, letters: DemoLetters, extra: Partial<DemoFrame> = {}): DemoFrame[] {
-  return [frame(450, hand, letters, extra), frame(300, hand, letters, { ...extra, tap: true })];
-}
-
-const EMPTY: DemoLetters = {};
-const M: DemoLetters = { "0-1": "م" };
-const MR: DemoLetters = { ...M, "0-2": "ر" };
-const ACROSS_DONE: DemoLetters = { ...MR, "0-3": "ز" };
-const DRAGGED: DemoLetters = { ...ACROSS_DONE, "2-1": "د" };
-const WRONG_SECOND: DemoLetters = { ...DRAGGED, "1-1": "س" };
-const FIXED_SECOND: DemoLetters = { ...DRAGGED, "1-1": "ا" };
-const WRONG_LAST: DemoLetters = { ...FIXED_SECOND, "3-1": "ب" };
-const SOLVED: DemoLetters = { ...FIXED_SECOND, "3-1": "ر" };
-
-const INTRO = { showHighlights: false, showClues: false, selected: null } as const;
-const CHECK = { checkOn: true } as const;
-
-export const TUTORIAL_STEPS: readonly TutorialStep[] = [
+export const PRACTICE_STEPS: readonly PracticeStep[] = [
   {
     id: "select",
-    message: "روی یک خانهٔ سفید بزنید تا کلمه‌های افقی و عمودی آن مشخص شوند.",
-    frames: [
-      frame(650, REST, EMPTY, INTRO),
-      frame(500, CROSS, EMPTY, INTRO),
-      frame(400, CROSS, EMPTY, { ...INTRO, tap: true }),
-      frame(1800, CROSS, EMPTY),
-    ],
+    message: "روی خانهٔ پررنگ بزنید تا پرسش‌های افقی و عمودی آن را ببینید.",
+    praise: "آفرین! این هم پرسش‌های افقی و عمودی همان خانه.",
+    cell: { row: 0, col: 2 },
+    isDone: ({ selection }) => !!selection && cellKey(selection.coord) === "0,2",
   },
   {
-    id: "clues",
-    message: "پرسش‌های افقی و عمودی این خانه هم‌زمان نمایش داده می‌شوند.",
-    frames: [
-      frame(600, onClue("clue", "across"), EMPTY),
-      frame(700, onClue("clue", "down"), EMPTY, { highlightClues: true }),
-      frame(1700, REST, EMPTY, { highlightClues: true }),
-    ],
-  },
-  {
-    id: "tap",
-    message: "روی حرف‌ها بزنید؛ هر حرف در خانهٔ خالیِ مشخص‌شده می‌نشیند و در جدول هم نوشته می‌شود.",
-    frames: [
-      frame(450, REST, EMPTY),
-      ...press(tray("across", 2), EMPTY),
-      ...press(tray("across", 4), M),
-      ...press(tray("across", 0), MR),
-      frame(1600, tray("across", 0), ACROSS_DONE),
-    ],
-  },
-  {
-    id: "drag",
-    message: "یا حرف را بکشید و در هر خانه‌ای که می‌خواهید رها کنید.",
-    frames: [
-      frame(450, tray("down", 5), ACROSS_DONE),
-      frame(300, tray("down", 5), ACROSS_DONE, { tap: true, drag: { letter: "د", direction: "down" } }),
-      frame(750, wordCell("down", 2), ACROSS_DONE, {
-        drag: { letter: "د", direction: "down" },
-        dropTarget: { direction: "down", index: 2 },
-      }),
-      frame(1600, wordCell("down", 2), DRAGGED),
-    ],
-  },
-  {
-    id: "help",
-    message: "گیر کردید؟ در گوگل جستجو کنید یا از هوشواره بپرسید. «بررسی خودکار» حرف‌های اشتباه را قرمز می‌کند.",
-    frames: [
-      ...press(tray("down", 3), DRAGGED),
-      frame(1000, onClue("search", "down"), WRONG_SECOND),
-      frame(1000, onClue("ai", "down"), WRONG_SECOND),
-      ...press(CHECK_SWITCH, WRONG_SECOND),
-      frame(1900, CHECK_SWITCH, WRONG_SECOND, CHECK),
-    ],
+    id: "write",
+    message: "پاسخ «سرحد» را بنویسید: روی حرف‌ها به‌ترتیب بزنید.",
+    praise: "آفرین! حرف‌ها در جدول هم نوشته شدند.",
+    cell: { row: 0, col: 2 },
+    isDone: ({ state }) => isSolved(state, MARZ),
   },
   {
     id: "fix",
-    message: "برای پاک کردن، روی خانهٔ پُر بزنید. دکمهٔ ⌫ آخرین حرفِ همان پاسخ را پاک می‌کند.",
-    frames: [
-      ...press(wordCell("down", 1), WRONG_SECOND, CHECK),
-      ...press(tray("down", 4), DRAGGED, CHECK),
-      ...press(tray("down", 1), FIXED_SECOND, CHECK),
-      ...press(onClue("backspace", "down"), WRONG_LAST, CHECK),
-      ...press(tray("down", 0), FIXED_SECOND, CHECK),
-      frame(1900, tray("down", 0), SOLVED, CHECK),
-    ],
+    message: "حرف قرمز اشتباه است. در ردیف پاسخ روی آن بزنید تا پاک شود، بعد «والده» را کامل کنید.",
+    praise: "آفرین! تا وقتی «بررسی خودکار» روشن باشد، حرف اشتباه قرمز می‌شود.",
+    // Not the wrong letter's own square: a selected square shows white letters, never red.
+    cell: { row: 2, col: 2 },
+    start: { "1,2": "خ" },
+    isDone: ({ state }) => isSolved(state, MADAR),
+  },
+  {
+    id: "hint",
+    message: "گیر کردید؟ لامپ هر بار یک حرف اضافه را کنار می‌گذارد. یک بار آن را بزنید.",
+    praise: "آفرین! وقتی حرف اضافه‌ای نماند، لامپ خودِ حرف درست را می‌نویسد.",
+    cell: { row: 1, col: 0 },
+    // An answered word has no lamp to press.
+    start: { "1,0": null, "2,0": null },
+    isDone: ({ state, hintUsed }) => hintUsed || isSolved(state, ZENDEH),
+  },
+  {
+    id: "finish",
+    message: "حالا خودتان بقیهٔ جدول را کامل کنید.",
+    praise: "آفرین! جدول کامل شد.",
+    isDone: ({ state }) => !firstUnsolvedCell(state),
   },
 ];
 
-/**
- * Advance one frame. End of a step moves to the next step's first frame;
- * the end of the last step wraps back to {0, 0} so playback loops.
- */
-export function nextPosition(steps: readonly TutorialStep[], pos: PlaybackPos): PlaybackPos {
-  const step = steps[pos.stepIndex];
-  if (!step) return { stepIndex: 0, frameIndex: 0 };
-  if (pos.frameIndex + 1 < step.frames.length) {
-    return { stepIndex: pos.stepIndex, frameIndex: pos.frameIndex + 1 };
-  }
-  const nextStep = pos.stepIndex + 1 < steps.length ? pos.stepIndex + 1 : 0;
-  return { stepIndex: nextStep, frameIndex: 0 };
+/** The first square that is empty or wrong, in reading order of the words. */
+export function firstUnsolvedCell(state: CrosswordState): Coord | undefined {
+  return PRACTICE_PUZZLE.slots
+    .find((slot) => !isSolved(state, slot.id))
+    ?.cells.find((coord) => state.getCell(coord) !== PRACTICE_SOLUTION.getCell(coord));
+}
+
+/** The square to point at: the step's own, unless one of its words is already on screen. */
+export function guideCell(step: PracticeStep, { state, selection }: PracticeProgress): Coord | undefined {
+  const target = step.cell ?? firstUnsolvedCell(state);
+  // The first step wants this very square, not just its word on screen.
+  if (!target || !selection || step.id === "select") return target;
+  const shown = PRACTICE_PUZZLE.getSlotsForCell(selection.coord);
+  const key = cellKey(target);
+  return slotCellKeys(shown.across).has(key) || slotCellKeys(shown.down).has(key) ? undefined : target;
 }

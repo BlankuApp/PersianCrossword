@@ -253,328 +253,128 @@ select {
   transform: translateX(-12px);
 }
 
-/* ---- Animated راهنما tutorial modal ---- */
+/* ---- راهنما: the practice puzzle and the tools page (HelpTutorial) ---- */
 
 /* Doubled class beats the later .solution-modal max-width/padding rules. */
 .solution-modal.tutorial-modal {
   max-width: min(94vw, 470px);
-  max-height: 92vh;
-  max-height: 92dvh;
   width: 100%;
-  gap: 9px;
+  gap: 10px;
   padding: 14px 16px;
 }
 
+/* Too tall for the screen: scroll, don't squeeze the clue panel under the buttons. */
+.tutorial-modal > * {
+  flex-shrink: 0;
+}
+
+.tutorial-step {
+  margin-inline-end: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Room for the longest message, so the board doesn't jump between steps. */
 .tutorial-message {
   margin: 0;
   min-height: 3.2em;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.6;
   color: var(--brand);
 }
 
-.tutorial-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
+.tutorial-message-done {
+  color: var(--success);
 }
 
-.tutorial-grid {
-  --t-cell: 44px;
-  display: grid;
-  grid-template-columns: repeat(4, var(--t-cell));
-  direction: rtl;
-  border: 2px solid var(--grid-frame);
-  background: var(--grid-frame);
-  gap: 1px;
-}
-
-.tutorial-grid .cell {
-  width: var(--t-cell);
-  height: var(--t-cell);
-  pointer-events: none;
-}
-
-.tutorial-clues {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-
-.tutorial-clues-visible {
-  visibility: visible;
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.tutorial-clue {
-  --tutorial-accent-rgb: 179, 36, 58;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  padding: 7px 8px;
-  border: 1px solid var(--line-strong);
-  border-inline-start: 3px solid rgb(var(--tutorial-accent-rgb));
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.tutorial-clue-down {
-  --tutorial-accent-rgb: 74, 50, 54;
-}
-
-.tutorial-clue-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.tutorial-clue-copy {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.tutorial-direction-label {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(var(--tutorial-accent-rgb), 0.12);
-  color: rgb(var(--tutorial-accent-rgb));
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-.tutorial-clue-text {
-  overflow: hidden;
-  font-size: 0.86rem;
-  font-weight: 600;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tutorial-toolbar {
-  align-self: stretch;
-  justify-content: center;
-}
-
-.tutorial-toolbar button,
-.tutorial-clue-actions {
-  pointer-events: none;
-}
-
-.tutorial-clue-actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 4px;
-}
-
-.tutorial-clue-actions > span {
-  padding: 4px;
-}
-
-.tutorial-clue-highlight {
-  animation: tutorial-clue-pulse 1.1s ease-in-out infinite;
-}
-
-@keyframes tutorial-clue-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(var(--tutorial-accent-rgb), 0.32);
-  }
-  50% {
-    box-shadow: 0 0 0 3px rgba(var(--tutorial-accent-rgb), 0.28);
-  }
-}
-
-.tutorial-word-row > .clue-backspace-btn {
-  pointer-events: none;
-}
-
-.tutorial-word-row,
-.tutorial-tray {
-  margin-top: 0;
-  justify-content: center;
-  gap: 4px;
-}
-
-.tutorial-clue .word-cell,
-.tutorial-clue .tray-tile,
-.tutorial-word-row > .clue-backspace-btn {
-  width: 30px;
-  height: 30px;
-}
-
-.tutorial-tray .tray-tile {
-  pointer-events: none;
-}
-
-.tutorial-drag-ghost {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 6;
-  width: 38px;
-  height: 38px;
-  padding: 2px;
-  border: 2px solid var(--brand);
-  border-radius: 5px;
-  background: var(--cell);
-  pointer-events: none;
-  will-change: transform;
-  transition: transform 0.55s ease-in-out;
-  filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.3));
-}
-
-.tutorial-drag-ghost-down {
-  border-color: var(--down);
-}
-
-.tutorial-hand {
-  position: absolute;
-  top: 0;
-  right: auto;
-  left: 0;
-  z-index: 7;
-  pointer-events: none;
-  will-change: transform;
-  transition: transform 0.55s ease-in-out;
-  color: var(--brand);
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
-}
-
-.tutorial-hand-inner {
-  display: block;
-  transform-origin: 30% 15%;
-}
-
-.tutorial-hand-tap {
-  animation: tutorial-tap 0.4s ease-in-out;
-}
-
-.tutorial-hand-dragging {
-  transform: scale(0.82);
-}
-
-@keyframes tutorial-tap {
-  40% {
-    transform: scale(0.72) translateY(2px);
-  }
-}
-
-.tutorial-dots {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-.tutorial-dot {
-  width: 12px;
-  height: 12px;
-  padding: 0;
-  border: 1px solid var(--brand-border);
-  border-radius: 50%;
-  background: var(--brand-soft);
-  cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.tutorial-dot[aria-current="true"] {
-  background: var(--brand);
-  border-color: var(--brand);
-  transform: scale(1.2);
-}
-
-.tutorial-done-btn {
+.tutorial-modal .crossword-board {
+  flex: none;
   align-self: center;
-  min-width: 140px;
-  padding: 10px 24px;
-  border: none;
-  border-radius: 999px;
-  background: var(--brand);
-  color: #ffffff;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  width: 138px;
+  aspect-ratio: 3 / 4;
 }
 
-.tutorial-done-btn:hover {
-  background: var(--brand-strong);
+.cell-guide {
+  z-index: 1;
+  box-shadow: inset 0 0 0 3px var(--brand);
+  animation: cell-guide-pulse 1.2s ease-in-out infinite;
 }
 
-@media (max-width: 480px) {
-  .tutorial-grid {
-    --t-cell: 40px;
-  }
-
-  .solution-modal.tutorial-modal {
-    gap: 7px;
-    padding: 10px 12px;
-  }
-
-  .tutorial-message {
-    min-height: 3em;
-    font-size: 0.88rem;
-  }
-
-  .tutorial-clues {
-    gap: 6px;
-  }
-
-  .tutorial-clue {
-    padding: 6px;
-  }
-
-  .tutorial-direction-label {
-    padding-inline: 4px;
-    font-size: 0.67rem;
-  }
-
-  .tutorial-clue-text {
-    font-size: 0.78rem;
-  }
-
-  /* Cards are ~165px wide: the icons take their own line so the clue stays readable. */
-  .tutorial-clue-head {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .tutorial-clue-actions > span {
-    padding: 3px;
-  }
-
-  .tutorial-clue .word-cell,
-  .tutorial-clue .tray-tile,
-  .tutorial-word-row > .clue-backspace-btn {
-    width: 27px;
-    height: 27px;
+@keyframes cell-guide-pulse {
+  50% {
+    background: var(--cell-word);
+    box-shadow: inset 0 0 0 5px var(--brand);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tutorial-clues,
-  .tutorial-drag-ghost,
-  .tutorial-hand {
-    transition: none;
-  }
-
-  .tutorial-hand-tap,
-  .tutorial-clue-highlight {
+  .cell-guide {
     animation: none;
   }
+}
+
+/* Practice stays in the dialog: no trips to Google, no free AI questions spent. */
+.tutorial-modal .active-clue-head > :not(p) {
+  display: none;
+}
+
+.tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tutorial-actions button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tutorial-actions .tutorial-primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.tutorial-actions .tutorial-primary:hover {
+  background: var(--brand-strong);
+}
+
+.tutorial-tools {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial-tools li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.tutorial-tools svg {
+  margin-top: 3px;
+  color: var(--brand);
+}
+
+.tutorial-tools strong {
+  display: block;
+}
+
+.tutorial-tools p {
+  margin: 0;
+  line-height: 1.7;
 }
 
 .puzzle-error-panel {

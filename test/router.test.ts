@@ -18,6 +18,18 @@ describe("support routes and hardware back", () => {
     expect(parseHash("#/support/thread/%")).toEqual({ name: "home" });
     expect(parseHash("#/support/thread/")).toEqual({ name: "home" });
   });
+  it("closes an open tutorial on back instead of leaving the puzzle", () => {
+    window.location.hash = "#/puzzle/p";
+    const onKey = vi.fn();
+    window.addEventListener("keydown", onKey);
+    document.body.innerHTML = '<div class="tutorial-modal"></div>';
+    renderHook(() => useHardwareBackButton({ name: "puzzle", id: "p" } as Route));
+    native.back();
+    expect(onKey).toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
+    expect(window.location.hash).toBe("#/puzzle/p");
+    window.removeEventListener("keydown", onKey);
+    document.body.innerHTML = "";
+  });
   it.each([
     [{ name: "contact" }, "#/"], [{ name: "support" }, "#/"],
     [{ name: "supportThread", id: "t" }, "#/support"],
