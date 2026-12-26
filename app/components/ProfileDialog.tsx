@@ -4,6 +4,7 @@ import { Dices } from "lucide-react";
 import { useAuth } from "../AuthContext";
 import { editProfile, useProfile } from "../profile";
 import { PROFILE_NOUNS, randomIdentity, validateName, type ProfileIdentity } from "../profileNames";
+import { Emoji } from "./Emoji";
 
 export function ProfileDialog({ onClose }: { readonly onClose: () => void }) {
   const profile = useProfile();
@@ -53,7 +54,7 @@ export function ProfileDialog({ onClose }: { readonly onClose: () => void }) {
         }}
       >
         <h2 id="profile-dialog-title">نام شما</h2>
-        <span className="auth-avatar auth-avatar-lg" aria-hidden="true">{draft.emoji}</span>
+        <span className="auth-avatar auth-avatar-lg" aria-hidden="true"><Emoji>{draft.emoji}</Emoji></span>
 
         <label htmlFor="profile-name">نام</label>
         <input
@@ -87,7 +88,7 @@ export function ProfileDialog({ onClose }: { readonly onClose: () => void }) {
                   checked={draft.emoji === emoji}
                   onChange={() => setDraft({ ...draft, emoji })}
                 />
-                <span aria-hidden="true">{emoji}</span>
+                <span aria-hidden="true"><Emoji>{emoji}</Emoji></span>
               </label>
             ))}
           </div>

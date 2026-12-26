@@ -21,6 +21,7 @@ import { puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
 import { canBeGuest, holdGuest, useGuestPending } from "../guestSession";
 import { isRealUser, subscribeOwnThreads } from "../support/supportApi";
+import { Emoji } from "./Emoji";
 import { ProfileDialog } from "./ProfileDialog";
 
 type EmailMode = "signin" | "signup" | "reset";
@@ -182,7 +183,7 @@ function UserMenu() {
         aria-expanded={open}
         aria-label={`حساب کاربری: ${name}`}
       >
-        <span className="auth-avatar" aria-hidden="true">{emoji}</span>
+        <span className="auth-avatar" aria-hidden="true"><Emoji>{emoji}</Emoji></span>
         {syncProblem && <span className="auth-sync-dot" aria-hidden="true" />}
         {unread > 0 ? <span className="auth-support-badge" aria-label={`${fa(unread)} پیام خوانده‌نشده`}>{fa(unread)}</span> : null}
       </button>
@@ -192,7 +193,7 @@ function UserMenu() {
           <div className="auth-menu-backdrop" onClick={() => setOpen(false)} />
           <div className="auth-menu" role="dialog" aria-label="حساب کاربری">
             <div className="auth-menu-head">
-              <span className="auth-avatar auth-avatar-lg" aria-hidden="true">{emoji}</span>
+              <span className="auth-avatar auth-avatar-lg" aria-hidden="true"><Emoji>{emoji}</Emoji></span>
               <div className="auth-menu-identity">
                 <strong>{name}</strong>
                 {user?.email && <span className="auth-menu-email">{user.email}</span>}
