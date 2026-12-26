@@ -43,7 +43,7 @@ export function ClueReportDialog({ clue, text, status, onTextChange, onSubmit, o
             {!canSubmit ? (
               <div>
                 <p>برای ارسال گزارش، وارد حساب شوید یا حساب مهمان را ارتقا دهید. توضیح شما حفظ می‌شود.</p>
-                <AuthButton allowGuestUpgrade label="ورود یا ساخت حساب" />
+                <AuthButton label="ورود یا ساخت حساب" />
               </div>
             ) : null}
             {status === "error" ? <p className="clue-edit-error" role="alert">ارسال گزارش انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.</p> : null}

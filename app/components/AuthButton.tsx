@@ -11,7 +11,7 @@ import {
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
-import { LogOut, PencilLine, ShieldCheck } from "lucide-react";
+import { ChevronDown, LogOut, PencilLine, ShieldCheck } from "lucide-react";
 import { auth } from "../firebase";
 import { useAuth, type SyncStatus } from "../AuthContext";
 import { useProfile } from "../profile";
@@ -77,10 +77,12 @@ function syncStatusText({ kind, unsent }: SyncStatus): string {
 }
 
 // Everyone has one: before the first connection the player has a name but no account yet.
-function UserMenu() {
+export function UserMenu() {
   const { name, emoji } = useProfile();
   const [editingName, setEditingName] = useState(false);
-  const { user, isAdmin, signOut, syncVersion, syncStatus, syncNow } = useAuth();
+  const { user, loading, isAdmin, signOut, syncVersion, syncStatus, syncNow } = useAuth();
+  // Until the saved session is restored, the device's own record keeps a real account from looking like a guest.
+  const guest = loading ? canBeGuest() : !isRealUser(user);
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<UserMenuTab>("activity");
   const [signingOut, setSigningOut] = useState(false);
@@ -181,9 +183,11 @@ function UserMenu() {
         onClick={handleMenuToggle}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`حساب کاربری: ${name}`}
+        aria-label={`حساب کاربری: ${name}${guest ? "، مهمان" : ""}`}
       >
         <span className="auth-avatar" aria-hidden="true"><Emoji>{emoji}</Emoji></span>
+        {guest ? <span>مهمان</span> : null}
+        <ChevronDown size={16} strokeWidth={2.2} aria-hidden="true" />
         {syncProblem && <span className="auth-sync-dot" aria-hidden="true" />}
         {unread > 0 ? <span className="auth-support-badge" aria-label={`${fa(unread)} پیام خوانده‌نشده`}>{fa(unread)}</span> : null}
       </button>
@@ -199,7 +203,7 @@ function UserMenu() {
                 {user?.email && <span className="auth-menu-email">{user.email}</span>}
                 <span className="auth-menu-provider">
                   {isGoogle ? <GoogleIcon /> : null}
-                  {!user ? "بدون حساب" : isGoogle ? "ورود با گوگل" : user.isAnonymous ? "حساب مهمان" : "ورود با ایمیل"}
+                  {!user ? (guest ? "بدون حساب" : null) : isGoogle ? "ورود با گوگل" : user.isAnonymous ? "حساب مهمان" : "ورود با ایمیل"}
                 </span>
                 <button
                   type="button"
@@ -214,6 +218,8 @@ function UserMenu() {
                 </button>
               </div>
             </div>
+
+            {guest ? <AuthButton label="ورود یا ساخت حساب" className="auth-signin-btn auth-primary-btn" /> : null}
 
             {syncStatus.kind !== "synced" ? (
               <p className={`auth-sync-status auth-sync-${syncStatus.kind}`} role="status">
@@ -300,7 +306,7 @@ function UserMenu() {
               {user?.isAnonymous ? (
                 <p className="auth-account-upsell">
                   ساخت حساب = {fa(FREE_AI_LIMITS.account)} پرسش در روز{" "}
-                  <AuthButton allowGuestUpgrade initialMode="signup" label="ساخت حساب" />
+                  <AuthButton initialMode="signup" label="ساخت حساب" />
                 </p>
               ) : null}
 
@@ -373,8 +379,6 @@ function UserMenu() {
                 <LogOut size={16} strokeWidth={2} aria-hidden="true" />
                 {signingOut ? "در حال ذخیره…" : "خروج از حساب"}
               </button>
-            ) : user ? (
-              <AuthButton allowGuestUpgrade label="ورود یا ساخت حساب" className="auth-signin-btn" />
             ) : null}
           </div>
         </>
@@ -389,7 +393,6 @@ interface AuthButtonProps {
   className?: string;
   initialMode?: EmailMode;
   label?: string;
-  allowGuestUpgrade?: boolean | undefined;
 }
 
 const AUTH_ERRORS: Readonly<Record<string, string>> = {
@@ -411,24 +414,14 @@ function authErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "ورود انجام نشد. دوباره امتحان کنید.";
 }
 
-// The menu keeps its place when the account behind it changes, or a name being typed in it
-// would vanish the moment the background guest account arrives. An open sign-in dialog stays for
-// the same reason.
+// Shown until there is a real account. A guest account arriving in the background must not unmount
+// it: that would throw away an open sign-in dialog and what was typed in it.
 export function AuthButton(props: AuthButtonProps) {
   const { user } = useAuth();
-  const [signingIn, setSigningIn] = useState(false);
-  const signedIn = props.allowGuestUpgrade || signingIn ? isRealUser(user) : user !== null;
-  return (
-    <>
-      {props.allowGuestUpgrade ? null : <UserMenu />}
-      {signedIn ? null : <SignInButton {...props} onOpenChange={setSigningIn} />}
-    </>
-  );
+  return isRealUser(user) ? null : <SignInButton {...props} />;
 }
 
-function SignInButton({ className, initialMode = "signin", label = "ورود", onOpenChange }: AuthButtonProps & {
-  onOpenChange: (open: boolean) => void;
-}) {
+function SignInButton({ className, initialMode = "signin", label = "ورود" }: AuthButtonProps) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<EmailMode>(initialMode);
@@ -444,13 +437,8 @@ function SignInButton({ className, initialMode = "signin", label = "ورود", o
   // See guestSession.ts: a guest account must not turn up in the middle of a sign-in.
   useEffect(() => {
     if (!open) return;
-    const release = holdGuest();
-    onOpenChange(true);
-    return () => {
-      release();
-      onOpenChange(false);
-    };
-  }, [open, onOpenChange]);
+    return holdGuest();
+  }, [open]);
 
   function chooseMode(nextMode: EmailMode) {
     setMode(nextMode);

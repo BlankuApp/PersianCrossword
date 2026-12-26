@@ -32,7 +32,7 @@ vi.mock("../app/gemini", () => ({
 import { ContactPage } from "../app/support/ContactPage";
 import { SupportPage } from "../app/support/SupportPage";
 import { SupportThread } from "../app/support/SupportThread";
-import { AuthButton } from "../app/components/AuthButton";
+import { UserMenu } from "../app/components/AuthButton";
 import { HomePage } from "../app/pages/HomePage";
 
 const account = (uid = "player", isAnonymous = false) => ({ uid, isAnonymous, displayName: "کاربر", email: null, providerData: [] }) as unknown as User;
@@ -365,7 +365,7 @@ describe("account support", () => {
 
   it("shows the aggregate unread badge and account support link", async () => {
     state.user = account();
-    render(<AuthButton />);
+    render(<UserMenu />);
     expect(screen.getByLabelText("۳ پیام خوانده‌نشده")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^حساب کاربری: / }));
     expect(screen.getByRole("link", { name: /گزارش‌ها و پیام‌های من/ })).toHaveAttribute("href", "#/support");
@@ -373,7 +373,7 @@ describe("account support", () => {
 
   it("hides support tracking and never subscribes for an anonymous account menu", async () => {
     state.user = account("guest", true);
-    render(<AuthButton />);
+    render(<UserMenu />);
     await userEvent.click(screen.getByRole("button", { name: /^حساب کاربری: / }));
     expect(screen.queryByRole("link", { name: /گزارش‌ها و پیام‌های من/ })).not.toBeInTheDocument();
     expect(api.own).not.toHaveBeenCalled();
@@ -381,10 +381,10 @@ describe("account support", () => {
 
   it("clears the unread badge and subscription when the account becomes anonymous", () => {
     state.user = account();
-    const { rerender } = render(<AuthButton />);
+    const { rerender } = render(<UserMenu />);
     expect(screen.getByLabelText("۳ پیام خوانده‌نشده")).toBeInTheDocument();
     state.user = account("guest", true);
-    rerender(<AuthButton />);
+    rerender(<UserMenu />);
     expect(screen.queryByLabelText("۳ پیام خوانده‌نشده")).not.toBeInTheDocument();
     expect(api.stopOwn).toHaveBeenCalled();
     expect(api.own).toHaveBeenCalledOnce();

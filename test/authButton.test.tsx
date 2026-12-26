@@ -13,6 +13,7 @@ interface MockUser {
 
 const authState = vi.hoisted(() => ({
   user: null as null | MockUser,
+  loading: false,
   isAdmin: false,
   signOut: vi.fn(),
   syncNow: vi.fn(),
@@ -36,6 +37,7 @@ const nativeAuthMocks = vi.hoisted(() => ({ signInWithGoogle: vi.fn() }));
 vi.mock("../app/AuthContext", () => ({
   useAuth: () => ({
     user: authState.user,
+    loading: authState.loading,
     isAdmin: authState.isAdmin,
     signOut: authState.signOut,
     syncNow: authState.syncNow,
@@ -71,12 +73,13 @@ vi.mock("firebase/auth", () => ({
   signInWithPopup: firebaseMocks.signInWithPopup,
 }));
 
-import { AuthButton } from "../app/components/AuthButton";
+import { AuthButton, UserMenu } from "../app/components/AuthButton";
 import { ensureGuest } from "../app/guestSession";
 import { saveProfile } from "../app/profile";
 import { saveMirror } from "../app/progress";
 
 const ACCOUNT = "حساب کاربری: پنگوئن خوش‌تیپ ۴۱";
+const GUEST_ACCOUNT = `${ACCOUNT}، مهمان`;
 
 async function openDialog() {
   const user = userEvent.setup();
@@ -98,6 +101,7 @@ describe("AuthButton", () => {
       dirty: false, adopting: false, cardSeen: false, mergedFrom: [],
     });
     authState.user = null;
+    authState.loading = false;
     authState.isAdmin = false;
     authState.syncStatus = { kind: "synced", unsent: 0 };
     platform.native = false;
@@ -237,7 +241,7 @@ describe("AuthButton", () => {
   it("offers no guest account to a guest", async () => {
     authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
     const user = userEvent.setup();
-    render(<AuthButton allowGuestUpgrade label="ورود یا ساخت حساب" />);
+    render(<AuthButton label="ورود یا ساخت حساب" />);
     await user.click(screen.getByRole("button", { name: "ورود یا ساخت حساب" }));
     expect(screen.queryByRole("button", { name: "ادامه به‌عنوان مهمان" })).not.toBeInTheDocument();
   });
@@ -258,7 +262,7 @@ describe("AuthButton", () => {
       providerData: [{ providerId: "google.com" }],
     };
     const user = userEvent.setup();
-    render(<AuthButton />);
+    render(<UserMenu />);
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
     const menu = screen.getByRole("dialog", { name: "حساب کاربری" });
     expect(menu.querySelector("strong")).toHaveTextContent("پنگوئن خوش‌تیپ ۴۱");
@@ -268,13 +272,14 @@ describe("AuthButton", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
-  it("gives a signed-out player a name and stats next to the sign-in button", async () => {
+  it("gives a signed-out player a name, stats and a way to sign in from the menu", async () => {
     const user = userEvent.setup();
-    render(<AuthButton />);
-    expect(screen.getByRole("button", { name: "ورود" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ACCOUNT }));
+    render(<UserMenu />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: GUEST_ACCOUNT }));
     const menu = screen.getByRole("dialog", { name: "حساب کاربری" });
     expect(menu).toHaveTextContent("بدون حساب");
+    expect(within(menu).getByRole("button", { name: "ورود یا ساخت حساب" })).toBeInTheDocument();
     expect(menu).toHaveTextContent("حل‌شده");
     expect(screen.queryByRole("button", { name: "خروج از حساب" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "گزارش‌ها و پیام‌های من" })).not.toBeInTheDocument();
@@ -283,8 +288,8 @@ describe("AuthButton", () => {
   it("offers a guest an account instead of a way to lose theirs", async () => {
     authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
     const user = userEvent.setup();
-    render(<AuthButton />);
-    await user.click(screen.getByRole("button", { name: ACCOUNT }));
+    render(<UserMenu />);
+    await user.click(screen.getByRole("button", { name: GUEST_ACCOUNT }));
     expect(screen.queryByRole("button", { name: "خروج از حساب" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "ورود یا ساخت حساب" }));
     expect(screen.getByRole("dialog", { name: "ورود" })).toBeInTheDocument();
@@ -292,14 +297,14 @@ describe("AuthButton", () => {
 
   it("keeps the name being typed when the background guest account arrives", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<AuthButton />);
-    await user.click(screen.getByRole("button", { name: ACCOUNT }));
+    const { rerender } = render(<UserMenu />);
+    await user.click(screen.getByRole("button", { name: GUEST_ACCOUNT }));
     await user.click(screen.getByRole("button", { name: "ویرایش نام" }));
     const input = within(screen.getByRole("dialog", { name: "نام شما" })).getByRole("textbox", { name: "نام" });
     await user.clear(input);
     await user.type(input, "سارا");
     authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
-    rerender(<AuthButton />);
+    rerender(<UserMenu />);
     expect(screen.getByRole("textbox", { name: "نام" })).toHaveValue("سارا");
   });
 
@@ -315,7 +320,24 @@ describe("AuthButton", () => {
     await user.click(screen.getByRole("button", { name: "ورود با ایمیل" }));
     await waitFor(() => expect(firebaseMocks.signInWithEmail).toHaveBeenCalledOnce());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "ورود" })).not.toBeInTheDocument();
+  });
+
+  it("never shows a real account as a guest while its session is being restored", () => {
+    authState.loading = true;
+    saveMirror({ owner: "u1", ownerAnonymous: false, entries: {} });
+    const { rerender } = render(<UserMenu />);
+    expect(screen.getByRole("button", { name: ACCOUNT })).toBeInTheDocument();
+    authState.loading = false; // the session ended by itself: the player has to sign in again
+    rerender(<UserMenu />);
+    expect(screen.getByRole("button", { name: GUEST_ACCOUNT })).toBeInTheDocument();
+  });
+
+  it("keeps the account button unchanged when the background guest account arrives", () => {
+    const { container, rerender } = render(<UserMenu />);
+    const before = container.innerHTML;
+    authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
+    rerender(<UserMenu />);
+    expect(container.innerHTML).toBe(before);
   });
 
   it("forgets an open sign-in dialog once a real account arrives", async () => {
@@ -326,8 +348,6 @@ describe("AuthButton", () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: null, email: null, providerData: [] };
     rerender(<AuthButton />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
-    rerender(<AuthButton />);
     expect(screen.queryByRole("button", { name: "ورود" })).not.toBeInTheDocument();
     authState.user = null;
     rerender(<AuthButton />);
@@ -339,7 +359,7 @@ describe("AuthButton", () => {
   it("signs out the current user", async () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر آزمایشی", email: null, providerData: [] };
     const user = userEvent.setup();
-    render(<AuthButton />);
+    render(<UserMenu />);
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
     await user.click(screen.getByRole("button", { name: "خروج از حساب" }));
     expect(authState.signOut).toHaveBeenCalledOnce();
@@ -350,7 +370,7 @@ describe("AuthButton", () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
     authState.signOut.mockResolvedValue(false);
     const user = userEvent.setup();
-    render(<AuthButton />);
+    render(<UserMenu />);
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
     await user.click(screen.getByRole("button", { name: "خروج از حساب" }));
     expect(screen.getByRole("dialog", { name: "حساب کاربری" })).toBeInTheDocument();
@@ -360,7 +380,7 @@ describe("AuthButton", () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
     authState.syncStatus = { kind: "error", unsent: 2 };
     const user = userEvent.setup();
-    const { container } = render(<AuthButton />);
+    const { container } = render(<UserMenu />);
     expect(container.querySelector(".auth-sync-dot")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
@@ -372,7 +392,7 @@ describe("AuthButton", () => {
   it("hides sync status when everything is saved", async () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
     const user = userEvent.setup();
-    const { container } = render(<AuthButton />);
+    const { container } = render(<UserMenu />);
     expect(container.querySelector(".auth-sync-dot")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
@@ -384,7 +404,7 @@ describe("AuthButton", () => {
     localStorage.setItem("persian-crossword-gemini-key", "saved-key");
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
     const user = userEvent.setup();
-    render(<AuthButton />);
+    render(<UserMenu />);
 
     const accountButton = screen.getByRole("button", { name: ACCOUNT });
     await user.click(accountButton);
@@ -410,7 +430,7 @@ describe("AuthButton", () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const user = userEvent.setup();
-    render(<AuthButton />);
+    render(<UserMenu />);
 
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
     await user.click(screen.getByRole("tab", { name: "تنظیمات حساب" }));
@@ -432,7 +452,7 @@ describe("AuthButton", () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "مدیر", email: null, providerData: [] };
     authState.isAdmin = true;
     const user = userEvent.setup();
-    render(<AuthButton />);
+    render(<UserMenu />);
 
     await user.click(screen.getByRole("button", { name: ACCOUNT }));
     expect(screen.getByRole("tablist", { name: "بخش حساب کاربری" })).toBeInTheDocument();
@@ -453,25 +473,25 @@ describe("AuthButton", () => {
     expect(screen.getByRole("tab", { name: "تنظیمات حساب" })).toHaveFocus();
   });
 
-  it("lets an anonymous guest open sign-in when allowGuestUpgrade", async () => {
+  it("lets an anonymous guest open sign-in", async () => {
     authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
     const user = userEvent.setup();
-    render(<AuthButton allowGuestUpgrade initialMode="signup" label="ساخت حساب" />);
+    render(<AuthButton initialMode="signup" label="ساخت حساب" />);
     await user.click(screen.getByRole("button", { name: "ساخت حساب" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("روزانه ۱۰۰ پرسش رایگان");
   });
 
-  it("renders nothing for a full account when allowGuestUpgrade", () => {
+  it("renders nothing for a full account", () => {
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
-    const { container } = render(<AuthButton allowGuestUpgrade label="ساخت حساب" />);
+    const { container } = render(<AuthButton label="ساخت حساب" />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("shows the account upsell in a guest's user menu", async () => {
     authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
     const user = userEvent.setup();
-    render(<AuthButton />);
-    await user.click(screen.getByRole("button", { name: ACCOUNT }));
+    render(<UserMenu />);
+    await user.click(screen.getByRole("button", { name: GUEST_ACCOUNT }));
     expect(screen.getByText(/ساخت حساب = ۱۰۰ پرسش در روز/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "ساخت حساب" })).toBeInTheDocument();
   });
