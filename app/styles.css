@@ -4450,6 +4450,8 @@ h2 + .garden-puzzle {
 .meta-summary > div { display: flex; gap: 8px; }
 .meta-summary dt { color: var(--muted); }
 .meta-summary dd { margin: 0; }
+.puzzle-info { outline: none; }
+.puzzle-info .garden-newcomers { margin: 0; }
 .meta-summary-edit { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .meta-dialog { max-height: 90vh; overflow-y: auto; text-align: start; }
 .meta-dialog-note { margin: 0 0 8px; color: var(--muted); font-size: 0.85rem; }

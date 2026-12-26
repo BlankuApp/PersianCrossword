@@ -34,6 +34,7 @@ vi.mock("../app/AuthContext", () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
+vi.mock("../app/puzzleSolvers", () => ({ loadSolvers: () => null, refreshSolvers: async () => null }));
 vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: async () => {} }));
 vi.mock("../app/puzzleLibrary", () => ({
   usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }),
@@ -432,6 +433,61 @@ describe("Persian crossword UI", () => {
       pushChanges.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  describe("the card after solving", () => {
+    const KEY = "persian-crossword:sample-10x10-garden";
+    const board = normalizeGridDirection(json10) as unknown as { grid: (string | null)[][] };
+    const cells = Object.fromEntries(board.grid.flatMap((row, r) => row.flatMap((letter, c) => (letter ? [[`${r},${c}`, letter]] : []))));
+    const [last, letter] = Object.entries(cells)[0]!;
+    const [row, col] = last.split(",").map((n) => Number(n) + 1);
+    const allButLast = Object.fromEntries(Object.entries(cells).filter(([key]) => key !== last));
+    const store = (letters: Record<string, string>) => window.localStorage.setItem(KEY, JSON.stringify({ cells: letters }));
+    const card = () => screen.queryByRole("dialog", { name: "آفرین، جدول کامل شد!" });
+    const typeLast = async () => {
+      const user = userEvent.setup();
+      await user.click(screen.getByLabelText(`ردیف ${row} ستون ${col}`));
+      await user.keyboard(letter as string);
+      return user;
+    };
+
+    it("opens on the last letter, once", async () => {
+      store(allButLast);
+      render(<SolverPage id="sample-10x10-garden" json={json10} />);
+      expect(card()).toBeNull();
+      const user = await typeLast();
+      expect(card()).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "دیدن جدول" }));
+      expect(card()).toBeNull();
+      await typeLast();
+      expect(card()).toBeNull();
+    });
+
+    it("stays away when the letters were already there or came from another device", () => {
+      store(allButLast);
+      const { rerender } = render(<SolverPage id="sample-10x10-garden" json={json10} />);
+      store(cells as Record<string, string>);
+      authState.syncVersion = 1;
+      rerender(<SolverPage id="sample-10x10-garden" json={json10} />);
+      expect(screen.getByLabelText(`ردیف ${row} ستون ${col}`)).toHaveTextContent(letter as string);
+      expect(card()).toBeNull();
+    });
+
+    it("is not for an admin's editor, nor is the menu item", async () => {
+      store(allButLast);
+      render(<SolverPage id="sample-10x10-garden" json={json10} editor={{ kind: "published", save: async () => {} }} />);
+      expect(screen.queryByRole("button", { name: "دربارهٔ این جدول", hidden: true })).toBeNull();
+      await typeLast();
+      expect(card()).toBeNull();
+    });
+
+    it("has its numbers in the menu too", async () => {
+      const user = userEvent.setup();
+      render(<SolverPage id="sample-10x10-garden" json={json10} />);
+      await user.click(screen.getByRole("button", { name: "گزینه‌های بیشتر" }));
+      await user.click(screen.getByRole("button", { name: "دربارهٔ این جدول" }));
+      expect(screen.getByRole("dialog", { name: "دربارهٔ این جدول" })).toHaveTextContent("جدول نمونه با تم باغ و گل");
+    });
   });
 
   it("preserves the selected cell when cloud sync refreshes progress", async () => {

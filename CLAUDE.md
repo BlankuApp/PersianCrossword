@@ -114,6 +114,9 @@ Anar garden (public player lists: home strip `app/components/CommunityStrip.tsx`
   `community/summary` (public; never put a uid or email in it), `users/{uid}/community/standing` (the player's own points
   and rank) and its private state `community/state.json` in Storage. All points come from `buildCommunity`
   (`functions/src/community.ts`); the app only displays them.
+- The same run writes `community/puzzles` (public, `puzzles` = JSON text): per puzzle how many started and completed it and up to
+  ten solver names. `app/puzzleSolvers.ts` reads it only when `PuzzleInfoDialog` opens (card after the player's own last letter,
+  «دربارهٔ این جدول» in the ⋮ menu; neither for admins, whose `SolverPage` has an `editor`).
 - The state keeps `[start, best]` percent per player and puzzle: week points = growth from `start`, +50 when finished,
   ×2 for special puzzles; the week starts Saturday 00:00 Tehran. A puzzle seen for the first time starts at 0 only when
   played since the week began or, across the change of week, since the last run (`ranAt`). Deleting `state.json` resets everyone's week.

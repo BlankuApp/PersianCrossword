@@ -3,6 +3,7 @@ import {
   RotateCcw,
   ArrowRight,
   HelpCircle,
+  Info,
   Eye,
   EyeOff,
   SpellCheck2,
@@ -66,6 +67,7 @@ import { CrosswordBoard } from "../components/CrosswordBoard";
 import { ActiveClue } from "../components/CluePanel";
 import { HelpTutorial } from "../components/HelpTutorial";
 import { MetaSummary } from "../components/MetaSummary";
+import { PuzzleInfoDialog } from "../components/PuzzleInfoDialog";
 import { PuzzleMetaDialog } from "../components/PuzzleMetaDialog";
 import { ClueReportDialog } from "../support/ClueReportDialog";
 import { createClueReport, isRealUser, type ClueSnapshot } from "../support/supportApi";
@@ -173,6 +175,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     }
   });
   const [showHelp, setShowHelp] = useState(false);
+  const [puzzleInfo, setPuzzleInfo] = useState<"solved" | "about" | null>(null);
   const [showSolution, setShowSolution] = useState(false);
   const [showSolutionImage, setShowSolutionImage] = useState(false);
   const [solutionImageFailed, setSolutionImageFailed] = useState(false);
@@ -312,6 +315,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     setShowSolution(false);
   }
 
+  function closePuzzleInfo(): void {
+    setPuzzleInfo(null);
+    if (!isTouch) focusInput();
+  }
+
   function closeHelp(): void {
     setShowHelp(false);
     saveSeenTutorial();
@@ -346,6 +354,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     const progress = progressOf(puzzle, nextState);
     recordEdit(id, saved, progress);
     clearTimeout(pushTimerRef.current);
+    // Only the player's own last letter: opening a solved puzzle or a cloud update doesn't come through here.
+    if (!editor && progress.status === "done" && crosswordState && progressOf(puzzle, crosswordState).status !== "done") setPuzzleInfo("solved");
     if (progress.status === "done") pushChanges();
     else pushTimerRef.current = setTimeout(pushChanges, 5_000);
   }
@@ -362,6 +372,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
         particleCount: 180,
         spread: 90,
         origin: { y: 0.6 },
+        zIndex: 1100, // above the card that opens with it
         colors: ["#b3243a", "#e3a5af", "#f2c46b", "#256b42", "#d2576a"],
       });
     }
@@ -754,6 +765,12 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               <HelpCircle size={18} aria-hidden="true" />
               <span>راهنما</span>
             </button>
+            {editor ? null : (
+              <button type="button" onClick={() => setPuzzleInfo("about")} aria-haspopup="dialog">
+                <Info size={18} aria-hidden="true" />
+                <span>دربارهٔ این جدول</span>
+              </button>
+            )}
             <button
               type="button"
               className="toolbar-menu-danger"
@@ -836,6 +853,10 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
 
       {metaJson && editor?.saveMeta ? (
         <PuzzleMetaDialog json={metaJson} id={id} kind={editor.kind} takenIds={editor.takenIds} hasSourceImage={!!sourceImageUrl} onSave={saveMetaEdit} onClose={() => setMetaJson(null)} />
+      ) : null}
+
+      {puzzleInfo ? (
+        <PuzzleInfoDialog id={id} json={json} solvedNow={puzzleInfo === "solved"} onClose={closePuzzleInfo} onHome={onBack} />
       ) : null}
 
       {showHelp ? <HelpTutorial onClose={closeHelp} /> : null}
