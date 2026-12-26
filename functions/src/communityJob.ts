@@ -1,7 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { buildCommunity, type CommunityState, type CommunitySummary, type PlayerInput, type Standing } from "./community.js";
+import { buildCommunity, type CommunityState, type CommunitySummary, type PlayerInput, type PuzzleSolvers, type Standing } from "./community.js";
 import { loadMembers } from "./members.js";
 
 export interface CommunityIo {
@@ -11,6 +11,7 @@ export interface CommunityIo {
   writeStandings(changed: ReadonlyMap<string, Standing>): Promise<void>;
   writeSummary(summary: CommunitySummary): Promise<void>;
   writeState(state: CommunityState): Promise<void>;
+  writeSolvers(solvers: Readonly<Record<string, PuzzleSolvers>>, now: number): Promise<void>;
 }
 
 export async function runCommunityUpdate(io: CommunityIo, now: number): Promise<void> {
@@ -19,8 +20,10 @@ export async function runCommunityUpdate(io: CommunityIo, now: number): Promise<
   const next = buildCommunity(players, published, state, now);
   await io.writeStandings(next.changed);
   await io.writeSummary(next.summary);
-  // Last, so a run that failed halfway is simply repeated by the next one.
+  // After the points, so a run that failed halfway is simply repeated by the next one.
   await io.writeState(next.state);
+  // Every run writes these whole, so failing here must not cost anyone their points.
+  await io.writeSolvers(next.solvers, now);
 }
 
 export function parseState(text: string): CommunityState {
@@ -80,6 +83,11 @@ const io: CommunityIo = {
   },
   async writeState(state) {
     await stateFile().save(JSON.stringify(state), { contentType: "application/json", resumable: false });
+  },
+  // JSON text: Firestore would index every field of a map, and allows only 40,000 index entries.
+  // shortcut: one document, at most 1 MiB (about 1,500 puzzles with ten names each); split it per pack beyond that.
+  async writeSolvers(solvers, now) {
+    await getFirestore().doc("community/puzzles").set({ schema: 1, generatedAt: now, puzzles: JSON.stringify(solvers) });
   },
 };
 

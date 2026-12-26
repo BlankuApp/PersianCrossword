@@ -264,3 +264,49 @@ describe("what is written", () => {
     expect(text).not.toContain("uid-");
   });
 });
+
+describe("who solved a puzzle", () => {
+  const solvedAt = (time: unknown): ScoreboardEntry => ({ ...done(), solvedAt: time as number });
+  const named = (...uids: string[]) => uids.map((uid) => ({ name: `بازیکن ${uid}`, emoji: "🐧" }));
+
+  it("counts players and names the solvers, latest first", () => {
+    const { solvers } = run([
+      player("a", { n1: solvedAt(week - DAY_MS) }), player("b", { n1: solvedAt(at) }), player("c", { n1: half(), s1: part(0) }),
+    ], null);
+    expect(solvers).toEqual({
+      n1: { players: 3, solved: 2, names: named("b", "a") },
+      s1: { players: 1, solved: 0, names: [] },
+    });
+  });
+
+  it("only counts hidden, unnamed and further solvers", () => {
+    const uids = Array.from({ length: 12 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+    const { solvers } = run([
+      player("hidden", { n1: solvedAt(now) }, { profile: profile("hidden", { hidden: true }) }),
+      player("unnamed", { n1: solvedAt(now) }, { profile: undefined }),
+      ...uids.map((uid, i) => player(uid, { n1: solvedAt(at - i) })),
+    ], null);
+    expect(solvers.n1).toEqual({ players: 14, solved: 14, names: named(...uids.slice(0, 10)) });
+  });
+
+  it("counts a merged guest once and keeps a cleared puzzle solved", () => {
+    const guest = player("g", { n1: solvedAt(at) }, { anonymous: true });
+    const { state } = run([guest], null);
+    const account = player("a", { n1: { status: "new" } }, { profile: profile("a", { mergedFrom: ["g"] }) });
+    expect(run([guest, account], state).solvers.n1).toEqual({ players: 1, solved: 1, names: named("a") });
+  });
+
+  it("gives an impossible time no advantage", () => {
+    const { solvers } = run([
+      player("a", { n1: solvedAt("x") }), player("b", { n1: solvedAt(now + DAY_MS) }), player("c", { n1: solvedAt(NaN) }),
+      player("d", { n1: solvedAt(at) }),
+    ], null);
+    expect(solvers.n1!.names).toEqual(named("d", "a", "b", "c"));
+  });
+
+  it("holds no uid and no unpublished puzzle", () => {
+    const { solvers } = run([player("uid-one", { n1: done(), gone: done() }, { profile: profile("x") })], null);
+    expect(Object.keys(solvers)).toEqual(["n1"]);
+    expect(JSON.stringify(solvers)).not.toContain("uid-");
+  });
+});
