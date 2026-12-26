@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 export type Route =
   | { readonly name: "home" }
   | { readonly name: "puzzle"; readonly id: string; readonly slotId?: string; readonly from?: "admin-support" }
+  | { readonly name: "garden" }
   | { readonly name: "contact" }
   | { readonly name: "support" }
   | { readonly name: "supportThread"; readonly id: string }
@@ -26,6 +27,7 @@ export function parseHash(hash: string): Route {
     if (id) return { name: "draft", id };
   }
   if (path === "admin") return { name: "admin" };
+  if (path === "garden") return { name: "garden" };
   if (path === "contact") return { name: "contact" };
   if (path === "support") return { name: "support" };
   if (path.startsWith("support/thread/")) {
@@ -89,7 +91,7 @@ export function useHardwareBackButton(route: Route): void {
       const { name } = current;
       if (name === "puzzle" && current.from === "admin-support") {
         navigate("#/admin?tab=support");
-      } else if (name === "puzzle" || name === "admin" || name === "contact" || name === "support") {
+      } else if (name === "puzzle" || name === "admin" || name === "garden" || name === "contact" || name === "support") {
         goHome();
       } else if (name === "supportThread") {
         navigate("#/support");

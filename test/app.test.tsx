@@ -34,6 +34,7 @@ vi.mock("../app/AuthContext", () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
+vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: async () => {} }));
 vi.mock("../app/puzzleLibrary", () => ({
   usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }),
   getPuzzleById: (id: string) => id === "sample-10x10-garden" ? { id, ...catalogPuzzle } : undefined,
@@ -56,13 +57,14 @@ describe("Persian crossword UI", () => {
 
   it.each([
     ["#/contact", "تماس با ما"],
+    ["#/garden", "باغ انار"],
     ["#/support", "گزارش‌ها و پیام‌های من"],
     ["#/support/thread/contact-1", "گزارش‌ها و پیام‌های من"],
   ])("renders the public or account-gated support route %s", (hash, heading) => {
     window.location.hash = hash;
     render(<App />);
     expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
-    if (hash !== "#/contact") expect(screen.getByText(/برای پیگیری.*وارد حساب/)).toBeInTheDocument();
+    if (hash.startsWith("#/support")) expect(screen.getByText(/برای پیگیری.*وارد حساب/)).toBeInTheDocument();
   });
 
   it("shows clue actions in a menu and closes it with Escape", async () => {

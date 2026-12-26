@@ -15,6 +15,9 @@ service cloud.firestore {
     // The admin inbox shows who wrote a message. Only this document: progress stays private.
     match /users/{uid}/meta/profile {
       allow get: if isAdmin();
+      // Replacing an unsuitable name; hidden and mergedFrom stay the player's own.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "emoji", "editedAt"]);
     }
     function isSupportOwner(ownerUid) {
       return request.auth != null
@@ -38,6 +41,10 @@ service cloud.firestore {
     match /puzzlePacks/{pack} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+    // Public player lists, written by the updateCommunity function.
+    match /community/{doc} {
+      allow get: if true;
     }
     // Unpublished puzzles: admins only.
     match /drafts/{id} {

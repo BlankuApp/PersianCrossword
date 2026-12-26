@@ -109,7 +109,27 @@ Progress sync (`app/cloudProgress.ts`):
 - Guest accounts are made in the background once a puzzle has letters, only through `app/guestSession.ts`: signing in
   as a guest over a real account's leftover letters makes `claimDevice` wipe them.
 
-Security rules live in `firestore.rules` (owner-only `users/{uid}/**`, plus admin read of `meta/profile`; public read + admin write of `catalog/*`
+Anar garden (public player lists: home strip `app/components/CommunityStrip.tsx`, page `#/garden`):
+- `updateCommunity` (`functions/src/communityJob.ts`, every 3 hours) reads every scoreboard and profile and writes
+  `community/summary` (public; never put a uid or email in it), `users/{uid}/community/standing` (the player's own points
+  and rank) and its private state `community/state.json` in Storage. All points come from `buildCommunity`
+  (`functions/src/community.ts`); the app only displays them.
+- The state keeps `[start, best]` percent per player and puzzle: week points = growth from `start`, +50 when finished,
+  ×2 for special puzzles; the week starts Saturday 00:00 Tehran. A puzzle seen for the first time starts at 0 only when
+  played since the week began or, across the change of week, since the last run (`ranAt`). Deleting `state.json` resets everyone's week.
+- The functions package can't import app code, so `functions/src/playerName.ts` repeats the name rules;
+  `test/playerNameParity.test.ts` fails when they drift apart.
+- Run it once against the emulators (all three hosts are required, or it works on production data):
+  ```bash
+  npm --prefix functions run build
+  FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+  FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199 GCLOUD_PROJECT=persiancrossword \
+  FIREBASE_CONFIG='{"projectId":"persiancrossword","storageBucket":"persiancrossword.firebasestorage.app"}' \
+  node -e 'require("./functions/lib/index.js").updateCommunity.run({ scheduleTime: new Date().toISOString() })'
+  ```
+
+Security rules live in `firestore.rules` (owner-only `users/{uid}/**`, plus admin read of `meta/profile` and admin update of its
+name, emoji and `editedAt`; public read of `community/*`, written only by Functions; public read + admin write of `catalog/*`
 and `puzzlePacks/*`; admin-only `drafts/*`; everything else denied) and `storage.rules` (public get, no list,
 admin image uploads under `puzzles/**`). Admin = custom claim `admin: true` (`npm run admin:grant`). Deploy:
 `npx firebase-tools deploy --only firestore:rules,storage`. `VITE_FUNCTIONS_EMULATOR=1` also points Firestore

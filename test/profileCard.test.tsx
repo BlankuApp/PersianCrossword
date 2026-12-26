@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const authState = vi.hoisted(() => ({ user: null, syncVersion: 0, progressReady: true, syncNow: vi.fn() }));
 vi.mock("../app/AuthContext", () => ({ useAuth: () => authState }));
+vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: async () => {} }));
 vi.mock("../app/components/AuthButton", () => ({ UserMenu: () => null }));
 vi.mock("../app/puzzleLibrary", () => ({ listPuzzles: () => [], usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }) }));
 
@@ -40,7 +41,7 @@ describe("ProfileCard on the home page", () => {
     render(<HomePage />);
     expect(card()).toHaveTextContent("پنگوئن خوش‌تیپ ۴۱");
     expect(card()).toHaveTextContent("🐧");
-    expect(card()).toHaveTextContent("بعداً در فهرست بازیکنان با این نام دیده می‌شوید.");
+    expect(card()).toHaveTextContent("در فهرست بازیکنان با این نام دیده می‌شوید.");
     expect(androidPromo()).not.toBeInTheDocument();
   });
 

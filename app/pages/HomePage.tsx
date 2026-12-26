@@ -24,6 +24,7 @@ import { useAuth } from "../AuthContext";
 import { UserMenu } from "../components/AuthButton";
 import { loadWhatsNewSeen, markWhatsNewSeen, visibleWhatsNew } from "../whatsNew";
 import { AppPromoCard, AppPromoFooter } from "../components/AppPromo";
+import { CommunityStrip } from "../components/CommunityStrip";
 import { ProfileCard } from "../components/ProfileCard";
 import { ProfileDialog } from "../components/ProfileDialog";
 import logoUrl from "../../assets/favicon.svg";
@@ -403,6 +404,8 @@ export function HomePage() {
           </div>
         </section>
       )}
+
+      <CommunityStrip />
 
       {puzzles.length === 0 ? (
         <EmptyLibrary sync={sync} />
