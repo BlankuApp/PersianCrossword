@@ -183,7 +183,7 @@ export function ClueAiButton({ clue, isSolved, cellValues, answer, trayLetters =
               <div className="clue-ai-key-form" dir="rtl">
                 <p>{quotaMessage(quota)}</p>
                 {quota.reason === "user" && quota.tier === "guest" ? (
-                  <AuthButton allowGuestUpgrade initialMode="signup" label="ساخت حساب" />
+                  <AuthButton initialMode="signup" label="ساخت حساب" />
                 ) : null}
                 <label htmlFor="clue-ai-key">کلید هوشواره (Gemini)</label>
                 <input
@@ -211,7 +211,7 @@ export function ClueAiButton({ clue, isSolved, cellValues, answer, trayLetters =
                 {status === "signin" ? (
                   <>
                     <p>نشست حساب شما تمام شده است. لطفاً دوباره وارد شوید.</p>
-                    <AuthButton allowGuestUpgrade label="ورود" />
+                    <AuthButton label="ورود" />
                   </>
                 ) : null}
                 {renderMarkdown(text)}

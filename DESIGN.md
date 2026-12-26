@@ -127,6 +127,8 @@ do not compete with the brand red.
 
 - **Header:** `--page` background, title in `--ink`. The back button is a tinted pill
   (`--brand-soft` background, `--brand-border` border, `--brand` icon).
+- **Account button (home):** one white pill with the player's emoji and a chevron; players without a
+  real account also see «مهمان». It never shows the player's name (up to 30 letters); the menu does.
 - **Primary button:** `--brand` background, `--on-brand` text; hover `--brand-strong`.
 - **Secondary button:** `--surface` background, `--control-border` border, `--ink` text;
   hover `--brand-soft`.

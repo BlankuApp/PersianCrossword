@@ -15,7 +15,7 @@ export function SupportPage({ threadId }: { threadId?: string }) {
     </header>
     {loading ? <p role="status">در حال بارگذاری…</p> : isRealUser(user) ? <OwnSupport key={`${user!.uid}:${threadId ?? ""}`} uid={user!.uid} {...(threadId ? { threadId } : {})} /> : <section className="admin-section">
       <p>برای پیگیری گزارش‌ها و پیام‌ها وارد حساب شوید یا حساب مهمان را ارتقا دهید.</p>
-      <AuthButton allowGuestUpgrade label="ورود یا ساخت حساب" />
+      <AuthButton label="ورود یا ساخت حساب" />
     </section>}
   </main>;
 }

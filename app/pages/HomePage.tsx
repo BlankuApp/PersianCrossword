@@ -21,7 +21,7 @@ import { hasStartedPuzzle, loadMirror, type ProgressInfo } from "../progress";
 import { markCardSeen, useProfile } from "../profile";
 import { navigate, setHomeQuery } from "../router";
 import { useAuth } from "../AuthContext";
-import { AuthButton } from "../components/AuthButton";
+import { UserMenu } from "../components/AuthButton";
 import { loadWhatsNewSeen, markWhatsNewSeen, visibleWhatsNew } from "../whatsNew";
 import { AppPromoCard, AppPromoFooter } from "../components/AppPromo";
 import { ProfileCard } from "../components/ProfileCard";
@@ -355,7 +355,7 @@ export function HomePage() {
         </div>
         <div className="home-header-actions">
           <WhatsNewButton />
-          <AuthButton />
+          <UserMenu />
         </div>
       </header>
 
