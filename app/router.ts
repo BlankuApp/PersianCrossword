@@ -85,6 +85,11 @@ export function useHardwareBackButton(route: Route): void {
     if (!Capacitor.isNativePlatform()) return;
 
     const listenerPromise = CapacitorApp.addListener("backButton", () => {
+      // Back closes an open راهنما (it listens for Escape) instead of leaving the puzzle.
+      if (document.querySelector(".tutorial-modal")) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        return;
+      }
       const current = routeRef.current;
       const { name } = current;
       if (name === "puzzle" && current.from === "admin-support") {
