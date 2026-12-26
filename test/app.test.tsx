@@ -486,12 +486,12 @@ describe("Persian crossword UI", () => {
       }
     });
 
-    it("is not for an admin's editor, nor is the menu item", async () => {
+    it.each([["published", true], ["draft", false]] as const)("with an admin's editor on a %s puzzle: %s, like the menu item", async (kind, shown) => {
       store(allButLast);
-      render(<SolverPage id="sample-10x10-garden" json={json10} editor={{ kind: "published", save: async () => {} }} />);
-      expect(screen.queryByRole("button", { name: "دربارهٔ این جدول", hidden: true })).toBeNull();
+      render(<SolverPage id="sample-10x10-garden" json={json10} editor={{ kind, save: async () => {} }} />);
+      expect(screen.queryAllByRole("button", { name: "دربارهٔ این جدول", hidden: true })).toHaveLength(shown ? 1 : 0);
       await typeLast();
-      expect(card()).toBeNull();
+      expect(card() !== null).toBe(shown);
     });
 
     it("has its numbers in the menu too", async () => {

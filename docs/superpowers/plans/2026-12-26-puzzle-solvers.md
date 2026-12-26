@@ -16,7 +16,7 @@ dialog opens, and keeps the last copy on the device.
 
 - No uid, email or Google name in the public document; hidden and unnamed players are only counted.
 - At most 10 names per puzzle, latest solve first, never numbered.
-- Never shown with the admin `editor` or on drafts. Nothing new on screen while solving.
+- Never shown on drafts; admins see it on published puzzles. Nothing new on screen while solving.
 - No sentence that can be false: the count sentence is «پیش از این، ۳ نفر این جدول را کامل کرده‌اند» instead of the spec's
   «۳ نفر دیگر هم…», because someone who cleared a puzzle and solved it again is already in the count.
 - `community/puzzles` is written after the state, so its failure can't stop the weekly points.
@@ -62,6 +62,6 @@ Storage key `persian-crossword-solvers`; a copy younger than one hour is not dow
 **Produces:** `PuzzleInfoDialog({ id, json, solvedNow, onClose, onHome })`.
 
 - [ ] Failing tests for each sentence in the spec, the own name, offline, Escape; in `app.test.tsx`: the last letter opens
-  the card, opening a solved puzzle or a cloud update doesn't, the menu opens the dialog, an editor has neither.
+  the card, opening a solved puzzle or a cloud update doesn't, the menu opens the dialog, a draft has neither.
 - [ ] Implement; full suite, typecheck, build pass; commit.
 - [ ] Look at 375 and 1280 px against the emulators.

@@ -110,6 +110,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   const { user, syncVersion, pushChanges } = useAuth();
   const normalizedJson = useMemo(() => normalizeGridDirection(json), [json]);
   const isDebugMode = !!editor && json.version === 3;
+  const isDraft = editor?.kind === "draft"; // no players, so nothing to say about them
   // Latest saved JSON: a second edit must build on the first even before the new version of
   // the puzzle arrives back through its props.
   const editedJsonRef = useRef(json);
@@ -357,7 +358,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     recordEdit(id, saved, progress);
     clearTimeout(pushTimerRef.current);
     // Only the player's own last letter: opening a solved puzzle or a cloud update doesn't come through here.
-    if (!editor && progress.status === "done" && crosswordState && progressOf(puzzle, crosswordState).status !== "done") setPuzzleInfo("solved");
+    if (!isDraft && progress.status === "done" && crosswordState && progressOf(puzzle, crosswordState).status !== "done") setPuzzleInfo("solved");
     if (progress.status === "done") pushChanges();
     else pushTimerRef.current = setTimeout(pushChanges, 5_000);
   }
@@ -767,7 +768,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               <HelpCircle size={18} aria-hidden="true" />
               <span>راهنما</span>
             </button>
-            {editor ? null : (
+            {isDraft ? null : (
               <button type="button" onClick={() => setPuzzleInfo("about")} aria-haspopup="dialog">
                 <Info size={18} aria-hidden="true" />
                 <span>دربارهٔ این جدول</span>
