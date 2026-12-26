@@ -41,7 +41,14 @@ function measure(emoji: string): { readonly x: number; readonly y: number } {
 
 export function Emoji({ children }: { readonly children: string }) {
   let place = measured.get(children);
-  if (!place) measured.set(children, (place = measure(children)));
+  if (!place) {
+    try {
+      place = measure(children);
+    } catch {
+      place = USUAL; // some browsers and extensions refuse canvas reads by throwing
+    }
+    measured.set(children, place);
+  }
   return (
     <svg className="emoji" viewBox="0 0 100 100" width="1em" height="1em" aria-hidden="true">
       <text {...place} textAnchor="middle" fontSize="100" fontFamily={FONT}>{children}</text>

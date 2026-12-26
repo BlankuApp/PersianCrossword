@@ -35,3 +35,10 @@ it("ignores a picture that fills the whole canvas, as privacy browsers report", 
   drawInk(0, 0, 127, 127);
   expect(await place("🐧")).toEqual([50, 85]);
 });
+
+it("still shows the emoji when the browser refuses to read the canvas", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    clearRect() {}, fillText() {}, getImageData() { throw new DOMException("blocked", "SecurityError"); },
+  } as unknown as RenderingContext);
+  expect(await place("🐝")).toEqual([50, 85]);
+});
