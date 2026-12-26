@@ -13,6 +13,13 @@ export interface Member {
   readonly board: Readonly<Record<string, ScoreboardEntry>> | null; // null = no scoreboard document
 }
 
+// collectionGroup("meta") also finds collections named "meta" that a player made deeper under their
+// own document; one of those must not pass for somebody else's profile.
+export function metaOwner(path: string): string | undefined {
+  const [root, uid, collection, , ...deeper] = path.split("/");
+  return root === "users" && collection === "meta" && deeper.length === 0 ? uid : undefined;
+}
+
 // The Auth user list plus every users/{uid}/meta document: about two reads per player.
 export async function loadMembers(): Promise<Member[]> {
   const meta = getFirestore().collectionGroup("meta").get();
@@ -36,7 +43,7 @@ export async function loadMembers(): Promise<Member[]> {
   const boards = new Map<string, Record<string, ScoreboardEntry>>();
   const profiles = new Map<string, unknown>();
   for (const doc of (await meta).docs) {
-    const uid = doc.ref.parent.parent?.id;
+    const uid = metaOwner(doc.ref.path);
     if (!uid) continue;
     if (doc.id === "scoreboard") boards.set(uid, (doc.get("puzzles") ?? {}) as Record<string, ScoreboardEntry>);
     if (doc.id === "profile") profiles.set(uid, doc.data());

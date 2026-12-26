@@ -55,6 +55,16 @@ describe("StatsSection members", () => {
     expect(await memberRows()).toHaveLength(1);
   });
 
+  it("shows the hundred most recent members but finds the others", async () => {
+    const users = Array.from({ length: 130 }, (_, i) => ({ ...stats.users[1]!, uid: `u${i}`, nickname: `بازیکن شماره ${i}` }));
+    response.data = { ...stats, totalUsers: 130, users };
+    render(<StatsSection />);
+    expect(await memberRows()).toHaveLength(100);
+    expect(screen.getByRole("heading", { name: /اعضای اخیراً فعال/ })).toHaveTextContent("(۱۰۰ از ۱۳۰)");
+    await userEvent.type(screen.getByRole("searchbox", { name: "جستجوی اعضا" }), "شماره 129");
+    expect(await memberRows()).toHaveLength(1);
+  });
+
   it("offers no new name to a member without one, or with an older function", async () => {
     response.data = { ...stats, users: [stats.users[2], { ...stats.users[0], uid: undefined }] };
     render(<StatsSection />);

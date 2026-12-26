@@ -115,7 +115,8 @@ Anar garden (public player lists: home strip `app/components/CommunityStrip.tsx`
   and rank) and its private state `community/state.json` in Storage. All points come from `buildCommunity`
   (`functions/src/community.ts`); the app only displays them.
 - The state keeps `[start, best]` percent per player and puzzle: week points = growth from `start`, +50 when finished,
-  ×2 for special puzzles; the week starts Saturday 00:00 Tehran. Deleting `state.json` resets everyone's week.
+  ×2 for special puzzles; the week starts Saturday 00:00 Tehran. A puzzle seen for the first time starts at 0 only when
+  played since the week began or, across the change of week, since the last run (`ranAt`). Deleting `state.json` resets everyone's week.
 - The functions package can't import app code, so `functions/src/playerName.ts` repeats the name rules;
   `test/playerNameParity.test.ts` fails when they drift apart.
 - Run it once against the emulators (all three hosts are required, or it works on production data):

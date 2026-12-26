@@ -30,6 +30,7 @@ export interface Standing {
 export interface CommunityState {
   readonly schema: 1;
   readonly weekStart: number;
+  readonly ranAt: number;
   readonly players: Readonly<Record<string, Marks>>;
   readonly standings: Readonly<Record<string, Standing>>; // as last written, to write only changes
 }
@@ -125,6 +126,8 @@ export function buildCommunity(
   now: number,
 ): { summary: CommunitySummary; state: CommunityState; changed: ReadonlyMap<string, Standing> } {
   const week = weekStart(now);
+  // Play after the last run of the old week had no chance to count there, so it counts here.
+  const countsFrom = Math.min(week, state?.ranAt ?? week);
   const guests = new Map(inputs.filter((p) => p.anonymous).map((p) => [p.uid, p]));
   const mergedGuests = new Set<string>();
   const saved: Record<string, Marks> = {};
@@ -144,7 +147,7 @@ export function buildCommunity(
     const trusted = state !== null && (earlier.length > 0 || started.length <= MAX_FIRST_PUZZLES);
     for (const { id, percent, playedAt } of started) {
       const mark = marks.get(id);
-      marks.set(id, mark ? [mark[0], Math.max(mark[1], percent)] : [trusted && playedAt >= week ? 0 : percent, percent]);
+      marks.set(id, mark ? [mark[0], Math.max(mark[1], percent)] : [trusted && playedAt >= countsFrom ? 0 : percent, percent]);
     }
     // Without a scoreboard the player is still unseen, and so first seen in a later run.
     if (input.board || earlier.length) saved[input.uid] = Object.fromEntries(marks);
@@ -229,7 +232,7 @@ export function buildCommunity(
       hardest: hardest ? { id: hardest.id, players: hardest.players, solved: hardest.solved } : null,
       newcomers: newcomers.map(({ name, emoji }) => ({ name, emoji })),
     },
-    state: { schema: 1, weekStart: week, players: saved, standings },
+    state: { schema: 1, weekStart: week, ranAt: now, players: saved, standings },
     changed,
   };
 }

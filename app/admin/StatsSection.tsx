@@ -246,6 +246,8 @@ function PuzzleTable({ puzzles }: { puzzles: readonly PuzzleStats[] }) {
   );
 }
 
+const USERS_SHOWN = 100;
+
 function UserTable({ users, total, now }: { users: readonly UserRow[]; total: number; now: number }) {
   const [query, setQuery] = useState("");
   const [renamed, setRenamed] = useState<Readonly<Record<string, string>>>({});
@@ -272,11 +274,12 @@ function UserTable({ users, total, now }: { users: readonly UserRow[]; total: nu
     const current = users.map((u) => ({ ...u, nickname: renamed[u.uid] ?? u.nickname }));
     return q ? current.filter((u) => `${u.nickname ?? ""} ${u.name} ${u.email} ${providerName(u.provider)}`.toLowerCase().includes(q)) : current;
   }, [users, query, renamed]);
+  const shown = rows.slice(0, USERS_SHOWN); // the search still covers everyone
 
   return (
     <div className="stats-table-block">
       <div className="stats-table-head">
-        <h3>اعضای اخیراً فعال <small>({fa(users.length)} از {fa(total)})</small></h3>
+        <h3>اعضای اخیراً فعال <small>({fa(shown.length)} از {fa(total)})</small></h3>
         <label className="stats-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" placeholder="جستجوی نام یا ایمیل" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="جستجوی اعضا" />
@@ -287,7 +290,7 @@ function UserTable({ users, total, now }: { users: readonly UserRow[]; total: nu
         <table className="stats-table">
           <thead><tr><th>عضو</th><th>روش ورود</th><th>عضویت</th><th>آخرین فعالیت</th><th>شروع‌شده</th><th>حل‌شده</th><th>هوش‌واره امروز</th></tr></thead>
           <tbody>
-            {rows.map((u, i) => (
+            {shown.map((u, i) => (
               <tr key={`${u.email}-${u.createdAt}-${i}`}>
                 <td>
                   <span className="stats-user">

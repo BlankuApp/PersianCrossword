@@ -62,9 +62,14 @@ export interface AdminStats {
 }
 
 export const STATS_DAYS = 30;
-// ponytail: the user table is capped; paging lives in the Firebase console if it's ever needed.
-export const USER_ROWS = 100;
+// Quiet members included: their names stay in the public lists, and the admin must be able to find them.
+// shortcut: about 1 MB at this cap, search on the server beyond that.
+export const USER_ROWS = 5000;
 const DAY_MS = 86_400_000;
+const MAX_DATE_MS = 8.64e15;
+
+// Players write their own scoreboards: anything that isn't a valid time becomes 0.
+const time = (value: unknown): number => (typeof value === "number" && Math.abs(value) <= MAX_DATE_MS ? value : 0);
 
 export function buildStats(
   users: readonly StatsUserInput[],
@@ -102,12 +107,13 @@ export function buildStats(
       const p = puzzles.get(id) ?? { players: 0, solved: 0, percent: 0, lastPlayedAt: 0 };
       p.players++;
       if (done) p.solved++;
-      p.percent += done ? 100 : Math.max(0, Math.min(100, entry.percent ?? 0));
-      p.lastPlayedAt = Math.max(p.lastPlayedAt, entry.playedAt ?? 0);
+      p.percent += done ? 100 : Math.max(0, Math.min(100, Number(entry.percent) || 0));
+      const playedAt = time(entry.playedAt), solvedAt = time(entry.solvedAt);
+      p.lastPlayedAt = Math.max(p.lastPlayedAt, playedAt);
       puzzles.set(id, p);
-      if (entry.playedAt) daily.get(tehranDay(new Date(entry.playedAt)))?.players.add(u.uid);
-      if (done && entry.solvedAt) {
-        const d = daily.get(tehranDay(new Date(entry.solvedAt)));
+      if (playedAt) daily.get(tehranDay(new Date(playedAt)))?.players.add(u.uid);
+      if (done && solvedAt) {
+        const d = daily.get(tehranDay(new Date(solvedAt)));
         if (d) d.solves++;
       }
     }

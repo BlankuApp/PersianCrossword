@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useAuth } from "../AuthContext";
 import { refreshCommunity } from "../cloudCommunity";
@@ -38,6 +38,9 @@ export function GardenPage() {
   useEffect(() => {
     if (!loading) void refreshCommunity(uid);
   }, [uid, loading]);
+
+  // Opened from halfway down the home page.
+  useLayoutEffect(() => window.scrollTo(0, 0), []);
 
   const now = Date.now();
   const summary = community?.summary;

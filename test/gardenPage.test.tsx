@@ -20,11 +20,17 @@ const tab = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   localStorage.clear();
+  vi.spyOn(window, "scrollTo").mockReset().mockImplementation(() => {});
   library.puzzles = [{ id: "p1", title: "ایران ۸۹۴۲", difficulty: "ویژه" }, { id: "p2", title: "جام جم ۷۱۰۵", difficulty: "عادی" }];
   seedPlayer();
 });
 
 describe("GardenPage", () => {
+  it("opens at the top, wherever the home page was scrolled to", () => {
+    render(<GardenPage />);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
   it("opens on this week and switches to all time", async () => {
     saveCommunity(community());
     render(<GardenPage />);

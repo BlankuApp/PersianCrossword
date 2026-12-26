@@ -66,6 +66,18 @@ describe("points", () => {
     expect(state.players.a).toEqual({ n1: [40, 60] });
   });
 
+  it("pays in the new week for a puzzle started after Friday's last run", () => {
+    const saturday = week + WEEK_MS;
+    const friday = run(["a", "b", "c"].map((uid) => player(uid, {})), known("a", "b", "c"), saturday - 3 * 3_600_000).state;
+    const solved = { n1: done(saturday - 3_600_000) };
+    const { summary, state } = run(["a", "b", "c"].map((uid) => player(uid, solved)), friday, saturday);
+    expect(points(summary.week)).toEqual({ a: 150, b: 150, c: 150 });
+    expect(summary.popular).toEqual([{ id: "n1", players: 3 }]);
+    expect(points(run([player("a", solved)], state, saturday + 3 * 3_600_000).summary.week)).toEqual({ a: 150 });
+    // Letters from before that run are still old letters.
+    expect(run([player("a", { n1: done(saturday - 4 * 3_600_000) })], friday, saturday).summary.week).toEqual([]);
+  });
+
   it("never pays twice for a cleared puzzle", () => {
     const solved = run([player("a", { n1: done() })], known("a")).state;
     const cleared = run([player("a", { n1: { status: "new", percent: 0, playedAt: at } })], solved);

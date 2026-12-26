@@ -30,4 +30,20 @@ describe("buildStats", () => {
     expect(stats.users.map((u) => u.uid)).toEqual(["a", "b"]);
     expect(stats.users.map((u) => u.nickname)).toEqual(["", "پنگوئن خوش‌تیپ ۴۱"]);
   });
+
+  const members = (count: number) => Array.from({ length: count }, (_, i) => ({ uid: `u${i}`, provider: "anonymous", createdAt: now, lastActiveAt: now - i }));
+
+  it("survives a damaged scoreboard", () => {
+    const board = {
+      p1: { status: "done", percent: 100, playedAt: "x", solvedAt: 1e99 }, p2: { status: "progress", percent: "x", playedAt: 1e99 },
+      p3: { status: "progress", percent: 40, playedAt: now },
+    } as never;
+    const stats = buildStats(members(1), new Map([["u0", board]]), new Map(), now);
+    expect(stats.puzzles.map((p) => [p.id, p.avgPercent, p.lastPlayedAt])).toEqual([["p1", 100, 0], ["p2", 0, 0], ["p3", 40, now]]);
+    expect(stats.daily.at(-1)).toMatchObject({ players: 1, solves: 0 });
+  });
+
+  it("lists quiet members too, whose names can still be public", () => {
+    expect(buildStats(members(1500), new Map(), new Map(), now).users).toHaveLength(1500);
+  });
 });
