@@ -249,7 +249,7 @@ function UserTable({ users, total, now }: { users: readonly UserRow[]; total: nu
   const [query, setQuery] = useState("");
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? users.filter((u) => `${u.name} ${u.email} ${providerName(u.provider)}`.toLowerCase().includes(q)) : users;
+    return q ? users.filter((u) => `${u.nickname ?? ""} ${u.name} ${u.email} ${providerName(u.provider)}`.toLowerCase().includes(q)) : users;
   }, [users, query]);
 
   return (
@@ -269,7 +269,9 @@ function UserTable({ users, total, now }: { users: readonly UserRow[]; total: nu
               <tr key={`${u.email}-${u.createdAt}-${i}`}>
                 <td>
                   <span className="stats-user">
-                    <span>{u.name || (u.provider === "anonymous" ? "مهمان" : "بی‌نام")}</span>
+                    {/* nickname is missing until the matching adminStats is deployed. */}
+                    <span>{u.nickname || u.name || (u.provider === "anonymous" ? "مهمان" : "بی‌نام")}</span>
+                    {u.nickname && u.name ? <bdi className="stats-email">{u.name}</bdi> : null}
                     {u.email ? <bdi className="stats-email">{u.email}</bdi> : null}
                   </span>
                 </td>

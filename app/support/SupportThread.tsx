@@ -6,7 +6,7 @@ export const supportStatusText: Record<SupportStatus, string> = {
   rejected: "ردشده", answered: "پاسخ‌داده‌شده", closed: "بسته‌شده",
 };
 
-export function SupportThread({ thread, role }: { thread: Thread; role: SupportParticipant }) {
+export function SupportThread({ thread, role, playerName }: { thread: Thread; role: SupportParticipant; playerName?: string | undefined }) {
   const [loaded, setLoaded] = useState<{ id: string; messages: SupportMessage[] } | null>(null);
   const lastRead = useRef("");
   const [loadError, setLoadError] = useState(false);
@@ -60,7 +60,7 @@ export function SupportThread({ thread, role }: { thread: Thread; role: SupportP
       {loadError ? <p className="admin-error" role="alert">خواندن گفت‌وگو انجام نشد. دوباره این صفحه را باز کنید.</p> : loaded?.id !== thread.id ? <p role="status">در حال بارگذاری…</p> : (
         <ol className="support-messages" aria-label="پیام‌های گفت‌وگو">
           {loaded.messages.map((message) => <li key={message.id} className={`support-message support-message-${message.sender}`}>
-            <strong>{message.sender === "admin" ? (role === "admin" ? "پشتیبانی (شما)" : "پشتیبانی") : message.sender === "guest" ? "مهمان" : role === "user" ? "شما" : "کاربر"}</strong>
+            <strong>{message.sender === "admin" ? (role === "admin" ? "پشتیبانی (شما)" : "پشتیبانی") : message.sender === "guest" ? "مهمان" : role === "user" ? "شما" : <bdi>{playerName ?? "کاربر"}</bdi>}</strong>
             <time dateTime={message.createdAt.toDate().toISOString()}>{message.createdAt.toDate().toLocaleString("fa-IR")}</time>
             <p dir="auto">{message.text}</p>
             {message.imagePath ? <SupportImage key={message.imagePath} path={message.imagePath} /> : null}

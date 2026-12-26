@@ -1774,11 +1774,37 @@ button.tray-tile:disabled::after {
   height: 36px;
   border-radius: 9px;
   background: var(--brand-soft);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
 }
 
 .auth-avatar-lg {
+  flex: none;
   width: 56px;
   height: 56px;
+  font-size: 34px;
+}
+
+.auth-edit-name {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.auth-edit-name:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .auth-sync-dot {
@@ -2032,7 +2058,8 @@ button.tray-tile:disabled::after {
   text-align: center;
 }
 
-.auth-signout-btn {
+.auth-signout-btn,
+.auth-signin-btn {
   flex: none;
   align-self: center;
   box-sizing: border-box;
@@ -2245,6 +2272,120 @@ button.tray-tile:disabled::after {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
 
+.profile-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 24px;
+  outline: none;
+}
+
+.profile-dialog h2 {
+  margin: 0;
+}
+
+.profile-dialog > .auth-avatar {
+  align-self: center;
+}
+
+.profile-dialog input[type="text"] {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 1.05rem;
+}
+
+.profile-note {
+  margin: 0;
+  color: #6b5a5c;
+  font-size: 0.85rem;
+}
+
+.profile-dialog .auth-btn {
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.profile-emoji {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-emoji > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+  max-height: 148px;
+  margin-top: 6px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.profile-emoji label {
+  position: relative;
+}
+
+.profile-emoji span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.profile-emoji input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.profile-emoji input:checked + span {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.profile-emoji input:focus-visible + span {
+  outline: 2px solid var(--focus-ring);
+}
+
+.profile-hidden {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.profile-hidden input {
+  width: 20px;
+  height: 20px;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.profile-actions .auth-btn {
+  flex: 1;
+  margin: 0;
+}
+
+.auth-signin-btn {
+  justify-content: center;
+}
+
 .whats-new-modal {
   display: flex;
   flex-direction: column;
@@ -2432,6 +2573,29 @@ button.tray-tile:disabled::after {
   color: #948a8b;
   font-size: 0.9rem;
   cursor: pointer;
+}
+
+.app-promo.profile-card {
+  padding-inline-end: 12px;
+}
+
+.profile-card .app-promo-text h2 {
+  font-size: 1.15rem;
+}
+
+.profile-card .app-promo-text p {
+  display: block;
+}
+
+.profile-card .auth-btn {
+  justify-content: center;
+  min-height: 44px;
+}
+
+.profile-card .profile-card-accept {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .app-promo-close:hover {
@@ -4053,3 +4217,16 @@ button.tray-tile:disabled::after {
 .stats-chip-guest { background: #f1efef; color: var(--muted); }
 .stats-more { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .stats-spin { animation: none; } }
+
+/* Narrow phones: the player's emoji needs the room, so decoration goes before the title wraps. */
+@media (max-width: 380px) {
+  .whats-new-btn svg {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .home-logo {
+    display: none;
+  }
+}

@@ -11,14 +11,17 @@ import {
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, PencilLine, ShieldCheck } from "lucide-react";
 import { auth } from "../firebase";
 import { useAuth, type SyncStatus } from "../AuthContext";
+import { useProfile } from "../profile";
 import { listPuzzles } from "../puzzleLibrary";
 import { loadGeminiKey, loadMirror, saveGeminiKey } from "../progress";
 import { puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
+import { canBeGuest, holdGuest, useGuestPending } from "../guestSession";
 import { isRealUser, subscribeOwnThreads } from "../support/supportApi";
+import { ProfileDialog } from "./ProfileDialog";
 
 type EmailMode = "signin" | "signup" | "reset";
 type UserMenuTab = "activity" | "settings";
@@ -72,7 +75,10 @@ function syncStatusText({ kind, unsent }: SyncStatus): string {
   return "همهٔ پیشرفت‌ها در فضای ابری ذخیره شده است.";
 }
 
+// Everyone has one: before the first connection the player has a name but no account yet.
 function UserMenu() {
+  const { name, emoji } = useProfile();
+  const [editingName, setEditingName] = useState(false);
   const { user, isAdmin, signOut, syncVersion, syncStatus, syncNow } = useAuth();
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<UserMenuTab>("activity");
@@ -101,6 +107,7 @@ function UserMenu() {
     void loadFreeAiUsed(user.uid).then((used) => live && setAiUsed(used));
     return () => {
       live = false;
+      setAiUsed(null);
     };
   }, [open, user]);
 
@@ -154,12 +161,7 @@ function UserMenu() {
     (nextTab === "activity" ? activityTabRef : settingsTabRef).current?.focus();
   }
 
-  if (!user) return null;
-
-  const name = user.isAnonymous ? "مهمان" : (user.displayName ?? user.email ?? "کاربر");
-  const seed = user.email ?? user.uid;
-  const avatar = `https://api.dicebear.com/10.x/critters/svg?seed=${encodeURIComponent(seed)}&animationVariant=medium`;
-  const isGoogle = user.providerData.some((p) => p.providerId === "google.com");
+  const isGoogle = user?.providerData.some((p) => p.providerId === "google.com");
   const totals = stats.reduce(
     (acc, s) => ({
       solved: acc.solved + s.solved,
@@ -180,7 +182,7 @@ function UserMenu() {
         aria-expanded={open}
         aria-label={`حساب کاربری: ${name}`}
       >
-        <img className="auth-avatar" src={avatar} alt="" />
+        <span className="auth-avatar" aria-hidden="true">{emoji}</span>
         {syncProblem && <span className="auth-sync-dot" aria-hidden="true" />}
         {unread > 0 ? <span className="auth-support-badge" aria-label={`${fa(unread)} پیام خوانده‌نشده`}>{fa(unread)}</span> : null}
       </button>
@@ -190,14 +192,25 @@ function UserMenu() {
           <div className="auth-menu-backdrop" onClick={() => setOpen(false)} />
           <div className="auth-menu" role="dialog" aria-label="حساب کاربری">
             <div className="auth-menu-head">
-              <img className="auth-avatar auth-avatar-lg" src={avatar} alt="" />
+              <span className="auth-avatar auth-avatar-lg" aria-hidden="true">{emoji}</span>
               <div className="auth-menu-identity">
                 <strong>{name}</strong>
-                {user.email && <span className="auth-menu-email">{user.email}</span>}
+                {user?.email && <span className="auth-menu-email">{user.email}</span>}
                 <span className="auth-menu-provider">
                   {isGoogle ? <GoogleIcon /> : null}
-                  {isGoogle ? "ورود با گوگل" : user.isAnonymous ? "حساب مهمان" : "ورود با ایمیل"}
+                  {!user ? "بدون حساب" : isGoogle ? "ورود با گوگل" : user.isAnonymous ? "حساب مهمان" : "ورود با ایمیل"}
                 </span>
+                <button
+                  type="button"
+                  className="auth-edit-name"
+                  onClick={() => {
+                    setOpen(false);
+                    setEditingName(true);
+                  }}
+                >
+                  <PencilLine size={16} aria-hidden="true" />
+                  ویرایش نام
+                </button>
               </div>
             </div>
 
@@ -283,7 +296,7 @@ function UserMenu() {
                 </tfoot>
               </table>
 
-              {user.isAnonymous ? (
+              {user?.isAnonymous ? (
                 <p className="auth-account-upsell">
                   ساخت حساب = {fa(FREE_AI_LIMITS.account)} پرسش در روز{" "}
                   <AuthButton allowGuestUpgrade initialMode="signup" label="ساخت حساب" />
@@ -339,7 +352,7 @@ function UserMenu() {
                   ) : null}
                 </div>
                 {keyNotice ? <p className="auth-key-notice" role="status">{keyNotice}</p> : null}
-                {aiUsed !== null ? <p className="auth-gemini-usage">{freeAiUsageText(aiUsed, user.isAnonymous)}</p> : null}
+                {user && aiUsed !== null ? <p className="auth-gemini-usage">{freeAiUsageText(aiUsed, user.isAnonymous)}</p> : null}
                 <p className="auth-gemini-hint">
                   برای استفادهٔ بیشتر از هوشواره، کلید رایگان خود را از{" "}
                   <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>{" "}
@@ -348,18 +361,25 @@ function UserMenu() {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="auth-btn auth-signout-btn"
-              onClick={handleSignOut}
-              disabled={signingOut}
-            >
-              <LogOut size={16} strokeWidth={2} aria-hidden="true" />
-              {signingOut ? "در حال ذخیره…" : "خروج از حساب"}
-            </button>
+            {/* A guest account can't be signed back into, so a guest isn't offered a way out of it. */}
+            {isRealUser(user) ? (
+              <button
+                type="button"
+                className="auth-btn auth-signout-btn"
+                onClick={handleSignOut}
+                disabled={signingOut}
+              >
+                <LogOut size={16} strokeWidth={2} aria-hidden="true" />
+                {signingOut ? "در حال ذخیره…" : "خروج از حساب"}
+              </button>
+            ) : user ? (
+              <AuthButton allowGuestUpgrade label="ورود یا ساخت حساب" className="auth-signin-btn" />
+            ) : null}
           </div>
         </>
       )}
+
+      {editingName ? <ProfileDialog onClose={() => setEditingName(false)} /> : null}
     </div>
   );
 }
@@ -390,13 +410,25 @@ function authErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "ورود انجام نشد. دوباره امتحان کنید.";
 }
 
-export function AuthButton({
-  className,
-  initialMode = "signin",
-  label = "ورود",
-  allowGuestUpgrade,
-}: AuthButtonProps = {}) {
-  const { user, signOut } = useAuth();
+// The menu keeps its place when the account behind it changes, or a name being typed in it
+// would vanish the moment the background guest account arrives. An open sign-in dialog stays for
+// the same reason.
+export function AuthButton(props: AuthButtonProps) {
+  const { user } = useAuth();
+  const [signingIn, setSigningIn] = useState(false);
+  const signedIn = props.allowGuestUpgrade || signingIn ? isRealUser(user) : user !== null;
+  return (
+    <>
+      {props.allowGuestUpgrade ? null : <UserMenu />}
+      {signedIn ? null : <SignInButton {...props} onOpenChange={setSigningIn} />}
+    </>
+  );
+}
+
+function SignInButton({ className, initialMode = "signin", label = "ورود", onOpenChange }: AuthButtonProps & {
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<EmailMode>(initialMode);
   const [email, setEmail] = useState("");
@@ -405,6 +437,19 @@ export function AuthButton({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const isNative = Capacitor.isNativePlatform();
+  const guestPending = useGuestPending();
+  const waiting = busy || guestPending;
+
+  // See guestSession.ts: a guest account must not turn up in the middle of a sign-in.
+  useEffect(() => {
+    if (!open) return;
+    const release = holdGuest();
+    onOpenChange(true);
+    return () => {
+      release();
+      onOpenChange(false);
+    };
+  }, [open, onOpenChange]);
 
   function chooseMode(nextMode: EmailMode) {
     setMode(nextMode);
@@ -416,6 +461,8 @@ export function AuthButton({
     setBusy(true);
     setError(null);
     setNotice(null);
+    // Held separately: the dialog can be closed while Google's window is still open.
+    const release = holdGuest();
     try {
       await action();
       if (closeOnSuccess) setOpen(false);
@@ -424,6 +471,7 @@ export function AuthButton({
       setError(authErrorMessage(authError));
       return false;
     } finally {
+      release();
       setBusy(false);
     }
   }
@@ -461,12 +509,6 @@ export function AuthButton({
 
   async function handleGuestSignIn() {
     await runAuth(() => signInAnonymously(auth));
-  }
-
-  if (allowGuestUpgrade) {
-    if (user && !user.isAnonymous) return null;
-  } else if (user) {
-    return <UserMenu />;
   }
 
   return (
@@ -513,6 +555,9 @@ export function AuthButton({
                 </p>
                 <p>برای انتقال بین دستگاه‌ها، در هر دو دستگاه با یک حساب وارد شوید.</p>
                 <p>
+                  بدون حساب هم پیشرفت شما ذخیره می‌شود، اما با پاک‌کردن برنامه یا تعویض دستگاه از دست می‌رود.
+                </p>
+                <p>
                   کاربران دارای حساب روزانه {fa(FREE_AI_LIMITS.account)} پرسش رایگان از هوشواره دارند (مهمان‌ها{" "}
                   {fa(FREE_AI_LIMITS.guest)}).
                 </p>
@@ -522,7 +567,7 @@ export function AuthButton({
                 type="button"
                 className="auth-btn auth-btn-block auth-google-btn"
                 onClick={handleGoogleSignIn}
-                disabled={busy}
+                disabled={waiting}
               >
                 ورود با گوگل
               </button>
@@ -557,7 +602,7 @@ export function AuthButton({
                   </>
                 )}
 
-                <button type="submit" className="auth-btn auth-btn-block auth-primary-btn" disabled={busy}>
+                <button type="submit" className="auth-btn auth-btn-block auth-primary-btn" disabled={waiting}>
                   {busy
                     ? "لطفاً صبر کنید…"
                     : mode === "signup"
@@ -568,6 +613,7 @@ export function AuthButton({
                 </button>
               </form>
 
+              {guestPending && !busy ? <p className="auth-notice" role="status">لطفاً صبر کنید…</p> : null}
               {error && <p className="auth-error" role="alert">{error}</p>}
               {notice && <p className="auth-notice" role="status">{notice}</p>}
 
@@ -585,14 +631,16 @@ export function AuthButton({
                 )}
               </div>
 
-              <button
-                type="button"
-                className="auth-btn auth-btn-block auth-guest-btn"
-                onClick={handleGuestSignIn}
-                disabled={busy}
-              >
-                ادامه به‌عنوان مهمان
-              </button>
+              {!user && canBeGuest() ? (
+                <button
+                  type="button"
+                  className="auth-btn auth-btn-block auth-guest-btn"
+                  onClick={handleGuestSignIn}
+                  disabled={waiting}
+                >
+                  ادامه به‌عنوان مهمان
+                </button>
+              ) : null}
             </div>
           </div>,
           document.body,

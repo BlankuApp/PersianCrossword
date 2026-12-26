@@ -12,6 +12,10 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null && request.auth.token.admin == true;
     }
+    // The admin inbox shows who wrote a message. Only this document: progress stays private.
+    match /users/{uid}/meta/profile {
+      allow get: if isAdmin();
+    }
     function isSupportOwner(ownerUid) {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider != "anonymous"

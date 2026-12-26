@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
   reads: 0,
   writes: 0,
   offline: false,
+  broken: null as string | null, // a path whose reads fail for good
   hold: null as Promise<void> | null, // set to pause the next transaction until it resolves
 }));
 
@@ -26,6 +27,7 @@ vi.mock("firebase/firestore", () => {
   };
   const read = (path: string) => {
     guard();
+    if (path === fake.broken) throw Object.assign(new Error("denied"), { code: "permission-denied" });
     fake.reads++;
     return snap(path);
   };
@@ -62,10 +64,12 @@ vi.mock("firebase/firestore", () => {
 const authMock = vi.hoisted(() => ({
   listener: null as null | ((user: unknown) => void),
   signOut: vi.fn(),
+  signInAnonymously: vi.fn(),
 }));
 
 vi.mock("firebase/auth", () => ({
-  getAuth: () => ({}),
+  getAuth: () => ({ currentUser: null, authStateReady: async () => {} }),
+  signInAnonymously: authMock.signInAnonymously,
   onAuthStateChanged: (_auth: unknown, listener: (user: unknown) => void) => {
     authMock.listener = listener;
     return () => {};
@@ -97,6 +101,7 @@ import {
   saveProgress,
   type ProgressEntry,
 } from "../app/progress";
+import { editProfile, loadProfile, resetProfile, saveProfile } from "../app/profile";
 
 const SOLUTION: Record<string, string> = {};
 basicPuzzleV3.grid.forEach((row, r) =>
@@ -132,11 +137,15 @@ const resetCounts = () => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  resetProfile();
   fake.store.clear();
   fake.offline = false;
+  fake.broken = null;
   fake.hold = null;
   resetCounts();
   vi.restoreAllMocks();
+  authMock.signInAnonymously.mockReset();
+  authMock.signInAnonymously.mockResolvedValue({});
   authMock.signOut.mockReset();
   authMock.signOut.mockImplementation(async () => authMock.listener?.(null));
 });
@@ -314,6 +323,24 @@ describe("device ownership", () => {
     expect(loadProgress("p1").cells).toEqual({});
   });
 
+  it("takes a guest's name along and remembers the guest account", () => {
+    saveMirror({ owner: "g1", ownerAnonymous: true, entries: {} });
+    const { name } = loadProfile();
+
+    claimDevice("uid1", false);
+
+    expect(loadProfile()).toMatchObject({ name, owner: "uid1", mergedFrom: ["g1"] });
+  });
+
+  it("gives a member from before profiles existed their own profile", () => {
+    seedLocal({ p1: entry() });
+
+    claimDevice("uid1", false);
+
+    expect(loadProfile()).toMatchObject({ owner: "uid1", mergedFrom: [] });
+    expect(loadMirror().entries).toEqual({ p1: entry() });
+  });
+
   it("builds the device record from letters saved by the previous version", () => {
     saveProgress("p1", { cells: { "0,0": "م" } });
     saveProgress("p2", { cells: { "2,0": "ا" } });
@@ -373,6 +400,124 @@ describe("sign-out", () => {
     expect(authMock.signOut).toHaveBeenCalledOnce();
     expect(loadProgress("p1").cells).toEqual({});
     expect(loadMirror().entries).toEqual({});
+  });
+
+  it("gives the next player a name of their own", async () => {
+    await signInWithUnsentChange();
+    editProfile({ name: "سارا", emoji: "🐱", hidden: true });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(loadProfile()).toMatchObject({ owner: null, hidden: false, cardSeen: false, editedAt: 0 });
+    expect(loadProfile().name).not.toBe("سارا");
+    expect(authMock.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("warns about an unsent name even when every puzzle is saved", async () => {
+    await signInWithUnsentChange();
+    saveMirror({ owner: "uid1", ownerAnonymous: false, entries: {} });
+    editProfile({ name: "سارا", emoji: "🐱", hidden: false });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("تغییر نام شما هنوز در فضای ابری ذخیره نشده است"));
+    expect(confirm).toHaveBeenCalledWith(expect.not.stringContaining("جدول"));
+    expect(authMock.signOut).not.toHaveBeenCalled();
+    expect(loadProfile().name).toBe("سارا");
+  });
+
+  it("sends an unsent name before signing out", async () => {
+    await signInWithUnsentChange();
+    fake.offline = false;
+    editProfile({ name: "سارا", emoji: "🐱", hidden: false });
+    const confirm = vi.spyOn(window, "confirm");
+
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(fake.store.get("users/uid1/meta/profile")).toMatchObject({ name: "سارا" });
+    expect(authMock.signOut).toHaveBeenCalledOnce();
+  });
+
+  it("records a merged guest and its hidden choice before signing out", async () => {
+    await signInWithUnsentChange();
+    saveProfile({ ...loadProfile(), hidden: true, adopting: true, mergedFrom: ["g1"] });
+    fake.offline = false;
+
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(fake.store.get("users/uid1/meta/profile")).toMatchObject({ hidden: true, mergedFrom: ["g1"] });
+  });
+
+  it("syncs the name at sign-in, and still syncs letters when the name can't be read", async () => {
+    await signInWithUnsentChange();
+    fake.offline = false;
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(fake.store.get("users/uid1/meta/profile")).toMatchObject({ name: loadProfile().name });
+
+    fake.broken = "users/uid1/meta/profile";
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(screen.getByRole("button")).toHaveTextContent("synced");
+  });
+});
+
+describe("background guest account", () => {
+  function Ready() {
+    return <p>{useAuth().progressReady ? "ready" : "checking"}</p>;
+  }
+  async function start(user: unknown = null) {
+    render(
+      <AuthProvider>
+        <Ready />
+      </AuthProvider>,
+    );
+    await act(async () => authMock.listener?.(user));
+  }
+
+  it("isn't made for a visitor who hasn't written a letter", async () => {
+    seedLocal({ p1: entry({ status: "new", percent: 0 }) }, null);
+    await start();
+    expect(authMock.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("is made once a puzzle was started, and retried when back online", async () => {
+    seedLocal({ p1: entry() }, null);
+    authMock.signInAnonymously.mockRejectedValueOnce(new Error("offline"));
+    await start();
+    expect(authMock.signInAnonymously).toHaveBeenCalledOnce();
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(authMock.signInAnonymously).toHaveBeenCalledTimes(2);
+  });
+
+  it("never touches the letters of an account whose session ended by itself", async () => {
+    saveProgress("p1", { cells: { "0,0": "م" } });
+    seedLocal({ p1: entry({ dirty: true }) }, "uid1");
+    await start();
+    expect(authMock.signInAnonymously).not.toHaveBeenCalled();
+    expect(loadProgress("p1").cells).toEqual({ "0,0": "م" });
+    expect(loadMirror().entries.p1).toMatchObject({ dirty: true });
+  });
+
+  it("is turned away when it arrives over a real account signed in from another tab", async () => {
+    saveProgress("p1", { cells: { "0,0": "م" } });
+    seedLocal({ p1: entry({ dirty: true }) }, "uid1");
+    await start({ uid: "g1", isAnonymous: true });
+    expect(authMock.signOut).toHaveBeenCalledOnce();
+    expect(loadProgress("p1").cells).toEqual({ "0,0": "م" });
+    expect(loadMirror()).toMatchObject({ owner: "uid1", entries: { p1: { dirty: true } } });
+  });
+
+  it("needs no cloud check first, but a returning member does", async () => {
+    let release = () => {};
+    fake.hold = new Promise((resolve) => (release = resolve));
+    seedLocal({ p1: entry({ dirty: true }) }, null);
+    await start({ uid: "g1", isAnonymous: true });
+    expect(screen.getByText("ready")).toBeInTheDocument();
+    await act(async () => authMock.listener?.({ uid: "uid1", isAnonymous: false, getIdTokenResult: async () => ({ claims: {} }) }));
+    expect(screen.getByText("checking")).toBeInTheDocument();
+    release();
   });
 });
 

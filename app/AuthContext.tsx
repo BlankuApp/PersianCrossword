@@ -2,7 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "firebase/auth";
 import { auth } from "./firebase";
 import { claimDevice, isOfflineError, pushDirty, syncProgress } from "./cloudProgress";
-import { clearLocalProgress, countUnsent } from "./progress";
+import { syncProfile } from "./cloudProfile";
+import { canBeGuest, ensureGuest } from "./guestSession";
+import { loadProfile, resetProfile } from "./profile";
+import { clearLocalProgress, countUnsent, hasStartedPuzzle, loadMirror } from "./progress";
 
 export interface SyncStatus {
   // synced: nothing waiting; pending: changes queued for upload; offline/error: the last try failed.
@@ -39,6 +42,14 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => true,
 });
 
+async function syncAll(uid: string): Promise<boolean> {
+  // The name is a nicety: its problems must not look like, or hold back, unsaved letters.
+  const profile = syncProfile(uid).catch(() => {});
+  const changed = await syncProgress(uid);
+  await profile;
+  return changed;
+}
+
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -52,7 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const run = useCallback(async (task: (uid: string) => Promise<boolean>) => {
     const current = userRef.current;
-    if (!current) return;
+    if (!current) {
+      // Signing in calls the listener below, which syncs. A failed try waits for the next call here.
+      if (hasStartedPuzzle()) void ensureGuest();
+      return;
+    }
     let kind: SyncStatus["kind"] = "synced";
     try {
       if (await task(current.uid)) setSyncVersion((v) => v + 1);
@@ -64,22 +79,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSyncStatus({ kind: kind === "synced" && unsent > 0 ? "pending" : kind, unsent });
   }, []);
 
-  const syncNow = useCallback(() => run(syncProgress), [run]);
+  const syncNow = useCallback(() => run(syncAll), [run]);
   const pushChanges = useCallback(() => void run(pushDirty), [run]);
 
   useEffect(() => {
     return onAuthStateChanged(auth, (nextUser) => {
+      // Another tab's slow guest attempt landed on top of a real sign-in. Claiming the device for
+      // it would wipe that account's letters; the player signs in again instead.
+      if (nextUser?.isAnonymous && !canBeGuest() && loadMirror().owner !== nextUser.uid) {
+        void firebaseSignOut(auth);
+        return;
+      }
       userRef.current = nextUser;
+      // A guest account made just now has nothing in the cloud to wait for.
+      const newGuest = nextUser?.isAnonymous === true && loadMirror().owner !== nextUser.uid;
       if (nextUser) claimDevice(nextUser.uid, nextUser.isAnonymous);
       setUser(nextUser);
       setIsAdmin(false);
       setLoading(false);
-      setProgressReady(!nextUser);
-      if (nextUser) {
-        void syncNow().then(() => {
-          if (userRef.current === nextUser) setProgressReady(true);
-        });
-      }
+      setProgressReady(!nextUser || newGuest);
+      void syncNow().then(() => {
+        if (userRef.current === nextUser) setProgressReady(true);
+      });
       if (nextUser && !nextUser.isAnonymous) {
         // A fresh token picks up a claim granted since the last sign-in; offline, the cached one.
         nextUser
@@ -112,19 +133,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut(): Promise<boolean> {
     const current = userRef.current;
+    const { dirty, adopting } = loadProfile();
     // A guest's progress stays on the device (the guest account can't be signed back into);
     // a real account's is uploaded first, then removed so the next player starts clean.
     if (current && !current.isAnonymous) {
       // Offline, an upload attempt would only stall the button for its retries.
-      if (navigator.onLine) await pushDirty(current.uid).catch(() => false);
+      if (navigator.onLine) {
+        await Promise.all([
+          pushDirty(current.uid).catch(() => false),
+          dirty || adopting ? syncProfile(current.uid).catch(() => {}) : undefined,
+        ]);
+      }
       const unsent = countUnsent();
-      const message =
-        `${fa(unsent)} جدول هنوز در فضای ابری ذخیره نشده است و با خروج، پیشرفت آن‌ها از این دستگاه پاک می‌شود. ` +
-        "با این حال خارج می‌شوید؟";
-      if (unsent > 0 && !window.confirm(message)) return false;
+      const warnings = [
+        ...(unsent > 0
+          ? [`${fa(unsent)} جدول هنوز در فضای ابری ذخیره نشده است و با خروج، پیشرفت آن‌ها از این دستگاه پاک می‌شود.`]
+          : []),
+        ...(loadProfile().dirty ? ["تغییر نام شما هنوز در فضای ابری ذخیره نشده است."] : []),
+      ];
+      if (warnings.length && !window.confirm([...warnings, "با این حال خارج می‌شوید؟"].join(" "))) return false;
     }
     await firebaseSignOut(auth);
-    if (current && !current.isAnonymous) clearLocalProgress();
+    if (current && !current.isAnonymous) {
+      clearLocalProgress();
+      resetProfile();
+    }
     setSyncStatus({ kind: "synced", unsent: 0 });
     setSyncVersion((v) => v + 1);
     return true;

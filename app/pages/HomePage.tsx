@@ -17,12 +17,15 @@ import {
 } from "lucide-react";
 import { usePuzzleLibrary, type PuzzleSummary, type PuzzleSyncState } from "../puzzleLibrary";
 import { retryPuzzleSync } from "../puzzleSync";
-import { loadMirror, type ProgressInfo } from "../progress";
+import { hasStartedPuzzle, loadMirror, type ProgressInfo } from "../progress";
+import { markCardSeen, useProfile } from "../profile";
 import { navigate, setHomeQuery } from "../router";
 import { useAuth } from "../AuthContext";
 import { AuthButton } from "../components/AuthButton";
 import { loadWhatsNewSeen, markWhatsNewSeen, visibleWhatsNew } from "../whatsNew";
 import { AppPromoCard, AppPromoFooter } from "../components/AppPromo";
+import { ProfileCard } from "../components/ProfileCard";
+import { ProfileDialog } from "../components/ProfileDialog";
 import logoUrl from "../../assets/favicon.svg";
 import {
   DEFAULT_LIST_QUERY,
@@ -287,7 +290,11 @@ function EmptyLibrary({ sync }: { sync: PuzzleSyncState }) {
 
 export function HomePage() {
   const { puzzles, sync } = usePuzzleLibrary();
-  const { syncVersion, progressReady } = useAuth();
+  const { syncVersion, progressReady, syncNow } = useAuth();
+  const profile = useProfile();
+  const [editingName, setEditingName] = useState(false);
+  // Once, after the first puzzle was started; not before the account's own name had a chance to arrive.
+  const introduceName = progressReady && !profile.cardSeen && hasStartedPuzzle();
   const [query, setQuery] = useState<ListQuery>(() => parseListQuery(window.location.hash));
   const listTopRef = useRef<HTMLDivElement>(null);
 
@@ -352,7 +359,23 @@ export function HomePage() {
         </div>
       </header>
 
-      <AppPromoCard />
+      {introduceName ? (
+        <ProfileCard
+          profile={profile}
+          onAccept={() => {
+            markCardSeen();
+            void syncNow();
+          }}
+          onEdit={() => {
+            markCardSeen();
+            void syncNow();
+            setEditingName(true);
+          }}
+        />
+      ) : (
+        <AppPromoCard />
+      )}
+      {editingName ? <ProfileDialog onClose={() => setEditingName(false)} /> : null}
 
       {continueList.length > 0 && (
         <section

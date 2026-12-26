@@ -52,6 +52,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_ST
       db.doc("puzzlePacks/pack").set({ published: true }),
       db.doc("drafts/draft").set({ published: false }),
       db.doc("users/owner/progress/puzzle").set({ score: 1 }),
+      db.doc("users/owner/meta/profile").set({ name: "owner" }),
+      db.doc("users/owner/meta/scoreboard").set({ puzzles: {} }),
       ...["support/owner/owned/first", "support/other/other/first", "support/guest/guest/first", "puzzles/puzzle/image"].map((path) =>
         adminStorage(adminApp).bucket().file(path).save(image, { contentType: "image/png" })),
     ]);
@@ -121,6 +123,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_ST
     await assertFails(setDoc(doc(ownerDb, "drafts/draft"), { published: false }));
     await assertSucceeds(getDoc(doc(adminDb, "drafts/draft")));
     await assertSucceeds(setDoc(doc(adminDb, "drafts/draft"), { published: false }));
+  });
+
+  it("lets admins read a player's profile and nothing else of theirs", async () => {
+    const adminDb = context(clients[2]).firestore();
+    const profile = "users/owner/meta/profile";
+    await assertSucceeds(getDoc(doc(adminDb, profile)));
+    await assertFails(setDoc(doc(adminDb, profile), { name: "changed" }));
+    await assertFails(deleteDoc(doc(adminDb, profile)));
+    await assertFails(getDoc(doc(adminDb, "users/owner/meta/scoreboard")));
+    await assertFails(getDoc(doc(adminDb, "users/owner/progress/puzzle")));
+    await assertFails(getDocs(collection(adminDb, "users/owner/meta")));
+    await assertSucceeds(setDoc(doc(context(clients[0]).firestore(), profile), { name: "owner" }));
+    for (const client of [clients[3], clients[6]]) await assertFails(getDoc(doc(context(client).firestore(), profile)));
   });
 
   it("preserves owner-only progress and public unlisted puzzle images", async () => {

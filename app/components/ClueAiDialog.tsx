@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Sparkles, X } from "lucide-react";
-import { signInAnonymously } from "firebase/auth";
 import { useAuth } from "../AuthContext";
 import { auth } from "../firebase";
 import {
@@ -16,6 +15,7 @@ import {
   streamGemini,
   type QuotaInfo,
 } from "../gemini";
+import { canBeGuest, ensureGuest } from "../guestSession";
 import { loadGeminiKey, saveGeminiKey } from "../progress";
 import { AuthButton } from "./AuthButton";
 
@@ -83,7 +83,7 @@ interface ClueAiButtonProps {
 export function ClueAiButton({ clue, isSolved, cellValues, answer, trayLetters = [], onStart }: ClueAiButtonProps) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error" | "quota">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error" | "quota" | "signin">("idle");
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [usageText, setUsageText] = useState("");
   const [controller, setController] = useState<AbortController | null>(null);
@@ -111,12 +111,10 @@ export function ClueAiButton({ clue, isSolved, cellValues, answer, trayLetters =
       if (apiKey) {
         await streamGemini(prompt, apiKey, onChunk, ac.signal);
       } else {
-        // currentUser is null until the saved session is restored; don't replace an account with a guest.
-        await auth.authStateReady();
-        if (!auth.currentUser) {
-          await signInAnonymously(auth).catch(() => {
-            throw new Error(AI_GENERIC_ERROR);
-          });
+        if (!(await ensureGuest())) {
+          if (canBeGuest()) throw new Error(AI_GENERIC_ERROR);
+          if (!ac.signal.aborted) setStatus("signin");
+          return;
         }
         await streamFreeAi(prompt, onChunk, ac.signal);
         const me = auth.currentUser;
@@ -142,9 +140,11 @@ export function ClueAiButton({ clue, isSolved, cellValues, answer, trayLetters =
   // A guest who signs up from the quota message gets the account tier; retry without making them ask again.
   const upgradedGuest =
     status === "quota" && quota?.reason === "user" && quota.tier === "guest" && user !== null && !user.isAnonymous;
+  // Likewise once a player whose session had ended is back in.
+  const signedBackIn = status === "signin" && user !== null;
   useEffect(() => {
-    if (upgradedGuest) void runRequest("");
-  }, [upgradedGuest]);
+    if (upgradedGuest || signedBackIn) void runRequest("");
+  }, [upgradedGuest, signedBackIn]);
 
   function start(): void {
     setOpen(true);
@@ -208,6 +208,12 @@ export function ClueAiButton({ clue, isSolved, cellValues, answer, trayLetters =
               </div>
             ) : (
               <div className="clue-ai-text" dir="rtl">
+                {status === "signin" ? (
+                  <>
+                    <p>نشست حساب شما تمام شده است. لطفاً دوباره وارد شوید.</p>
+                    <AuthButton allowGuestUpgrade label="ورود" />
+                  </>
+                ) : null}
                 {renderMarkdown(text)}
                 {status === "loading" && !text ? <p className="shimmer-text">در حال دریافت پاسخ…</p> : null}
                 {usageText ? <p className="auth-gemini-hint">{usageText}</p> : null}
