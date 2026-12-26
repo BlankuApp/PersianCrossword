@@ -5,11 +5,12 @@ import { defineSecret } from "firebase-functions/params";
 import { GeminiHttpError, streamGemini } from "./gemini.js";
 import { decide, isValidPrompt, LIMITS, tehranDay, tierFor, type UsageDoc } from "./quota.js";
 import { extractPhoto, readPhotoRequest } from "./photoExtraction.js";
-import { buildStats, type AdminStats, type ScoreboardEntry, type StatsUserInput } from "./stats.js";
-import { getAuth } from "firebase-admin/auth";
+import { buildStats, type AdminStats } from "./stats.js";
+import { loadMembers } from "./members.js";
 
 initializeApp();
 export { createSupportThread, replySupportThread, setSupportStatus, markSupportRead } from "./support.js";
+export { updateCommunity } from "./communityJob.js";
 const GEMINI_KEY = defineSecret("GEMINI_KEY");
 
 export const extractPuzzlePhoto = onCall(
@@ -74,33 +75,12 @@ export const askAi = onCall<{ prompt?: unknown }, Promise<{ ok: true }>, string>
 // ponytail: reads everything on each refresh; fine to a few thousand users, pre-aggregate beyond that.
 export const adminStats = onCall({ region: "us-central1", timeoutSeconds: 120, memory: "512MiB" }, async (request): Promise<AdminStats> => {
   if (request.auth?.token.admin !== true) throw new HttpsError("permission-denied", "Admin access required.");
-  const users: StatsUserInput[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await getAuth().listUsers(1000, pageToken);
-    for (const u of page.users) {
-      const created = Date.parse(u.metadata.creationTime);
-      const active = Date.parse(u.metadata.lastRefreshTime ?? u.metadata.lastSignInTime ?? "") || created;
-      users.push({
-        uid: u.uid, email: u.email, name: u.displayName,
-        provider: u.providerData[0]?.providerId ?? "anonymous",
-        createdAt: created, lastActiveAt: active,
-      });
-    }
-    pageToken = page.pageToken;
-  } while (pageToken);
-
-  const db = getFirestore();
-  const [boards, ai] = await Promise.all([db.collectionGroup("meta").get(), db.collection("aiUsage").get()]);
-  const scoreboards = new Map<string, Record<string, ScoreboardEntry>>();
-  const nicknames = new Map<string, string>();
-  for (const doc of boards.docs) {
-    const uid = doc.ref.parent.parent?.id;
-    if (doc.id === "scoreboard" && uid) scoreboards.set(uid, (doc.get("puzzles") ?? {}) as Record<string, ScoreboardEntry>);
+  const [members, ai] = await Promise.all([loadMembers(), getFirestore().collection("aiUsage").get()]);
+  const users = members.map((m) => {
     // Players write this document themselves, so don't trust its shape or size.
-    const name: unknown = doc.id === "profile" ? doc.get("name") : undefined;
-    if (uid && typeof name === "string") nicknames.set(uid, name.slice(0, 60));
-  }
-  const named = users.map((u) => ({ ...u, nickname: nicknames.get(u.uid) }));
-  return buildStats(named, scoreboards, new Map(ai.docs.map((d) => [d.id, d.data()])), Date.now());
+    const name = (m.profile as { name?: unknown } | undefined)?.name;
+    return { ...m, nickname: typeof name === "string" ? name.slice(0, 60) : undefined };
+  });
+  const boards = new Map(members.flatMap((m) => (m.board ? [[m.uid, m.board] as const] : [])));
+  return buildStats(users, boards, new Map(ai.docs.map((d) => [d.id, d.data()])), Date.now());
 });
