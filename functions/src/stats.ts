@@ -35,6 +35,7 @@ export interface PuzzleStats {
 }
 
 export interface UserRow {
+  readonly uid: string;
   readonly name: string;
   readonly nickname: string;
   readonly email: string;
@@ -114,7 +115,7 @@ export function buildStats(
     totalSolves += solved;
     if (played) playersEver++;
     return {
-      name: u.name ?? "", nickname: u.nickname ?? "", email: u.email ?? "", provider: u.provider,
+      uid: u.uid, name: u.name ?? "", nickname: u.nickname ?? "", email: u.email ?? "", provider: u.provider,
       createdAt: u.createdAt, lastActiveAt: u.lastActiveAt, played, solved, aiToday: aiCount(u.uid),
     };
   });

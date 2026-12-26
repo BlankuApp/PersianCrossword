@@ -5,8 +5,9 @@ import { getMetadata, uploadBytes } from "firebase/storage";
 import type { PlannedDraft } from "../app/admin/importPlan";
 import { entryImageRefs, puzzleHash, type CatalogDoc, type PackDoc } from "../shared/cloudPuzzles";
 import { basicPuzzleV3 } from "./fixtures";
-import { createDraft, PuzzleIdTakenError, publishDraft, renameDraft, saveDraftMeta, savePublishedPuzzle, unpublishPuzzle, type Draft } from "../app/admin/adminApi";
+import { createDraft, PuzzleIdTakenError, publishDraft, renameDraft, renamePlayer, saveDraftMeta, savePublishedPuzzle, unpublishPuzzle, type Draft } from "../app/admin/adminApi";
 import { loadMirror, loadProgress, saveProgress } from "../app/progress";
+import { validateName } from "../app/profileNames";
 
 // The core fixture uses LTR board coordinates; Firebase stores repository-format RTL rows.
 const storedPuzzle = { ...basicPuzzleV3, grid: basicPuzzleV3.grid.map((row) => [...row].reverse()) };
@@ -27,6 +28,7 @@ vi.mock("firebase/firestore", () => ({
         return { exists: () => fake.store.has(path), data: () => structuredClone(fake.store.get(path)) };
       },
       set: ({ path }: { path: string }, data: Data) => writes.push([path, structuredClone(data)]),
+      update: ({ path }: { path: string }, data: Data) => writes.push([path, { ...fake.store.get(path), ...structuredClone(data) }]),
       delete: ({ path }: { path: string }) => writes.push([path, null]),
     });
     if (fake.failCommit) throw new Error("offline");
@@ -283,5 +285,25 @@ describe("incomplete draft image uploads", () => {
     await expect(renameDraft(current, current.json, "new")).rejects.toThrow(/بارگذاری تصاویر/);
     expect(fake.store.get("drafts/old")).toEqual({ ...original, imagesPending: true });
     expect(fake.store.has("catalog/index")).toBe(false);
+  });
+});
+
+describe("renamePlayer", () => {
+  const PROFILE = "users/u1/meta/profile";
+
+  it("replaces only the name, emoji and edit time", async () => {
+    const editedAt = Date.now() + 60_000; // edited on a device whose clock is ahead
+    fake.store.set(PROFILE, { schema: 1, name: "نام بد", emoji: "🍎", hidden: true, editedAt, cardSeen: true, mergedFrom: ["g"] });
+    const name = await renamePlayer("u1");
+    const after = fake.store.get(PROFILE)!;
+    expect(after).toMatchObject({ schema: 1, name, hidden: true, cardSeen: true, mergedFrom: ["g"] });
+    expect(name).not.toBe("نام بد");
+    expect(validateName(name)).toEqual({ ok: true, name });
+    expect(after.editedAt).toBeGreaterThan(editedAt);
+  });
+
+  it("fails when the player has no profile", async () => {
+    await expect(renamePlayer("u2")).rejects.toThrow();
+    expect(fake.store.has("users/u2/meta/profile")).toBe(false);
   });
 });

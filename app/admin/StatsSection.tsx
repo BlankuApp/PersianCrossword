@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { BarChart3, ExternalLink, RefreshCw, Search } from "lucide-react";
+import { BarChart3, Dices, ExternalLink, RefreshCw, Search } from "lucide-react";
 import { functions } from "../firebase";
+import { renamePlayer } from "./adminApi";
 import { usePuzzleLibrary } from "../puzzleLibrary";
 import { toPersianDigits } from "../persianNumbers";
 import type { AdminStats, DayStats, PuzzleStats, UserRow } from "../../functions/src/stats";
@@ -247,10 +248,30 @@ function PuzzleTable({ puzzles }: { puzzles: readonly PuzzleStats[] }) {
 
 function UserTable({ users, total, now }: { users: readonly UserRow[]; total: number; now: number }) {
   const [query, setQuery] = useState("");
+  const [renamed, setRenamed] = useState<Readonly<Record<string, string>>>({});
+  const [renaming, setRenaming] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => setRenamed({}), [users]); // fresh numbers bring the current names
+
+  async function rename(uid: string, nickname: string) {
+    if (!window.confirm(`نام «${nickname}» با یک نام تصادفی عوض شود؟ در فهرست‌های عمومی تا چند ساعت دیگر عوض می‌شود.`)) return;
+    setRenaming(true);
+    setError(false);
+    try {
+      const name = await renamePlayer(uid);
+      setRenamed((names) => ({ ...names, [uid]: name }));
+    } catch {
+      setError(true);
+    } finally {
+      setRenaming(false);
+    }
+  }
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? users.filter((u) => `${u.nickname ?? ""} ${u.name} ${u.email} ${providerName(u.provider)}`.toLowerCase().includes(q)) : users;
-  }, [users, query]);
+    const current = users.map((u) => ({ ...u, nickname: renamed[u.uid] ?? u.nickname }));
+    return q ? current.filter((u) => `${u.nickname ?? ""} ${u.name} ${u.email} ${providerName(u.provider)}`.toLowerCase().includes(q)) : current;
+  }, [users, query, renamed]);
 
   return (
     <div className="stats-table-block">
@@ -261,6 +282,7 @@ function UserTable({ users, total, now }: { users: readonly UserRow[]; total: nu
           <input type="search" placeholder="جستجوی نام یا ایمیل" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="جستجوی اعضا" />
         </label>
       </div>
+      {error ? <p className="admin-error" role="alert">عوض‌کردن نام انجام نشد.</p> : null}
       <div className="stats-table-scroll">
         <table className="stats-table">
           <thead><tr><th>عضو</th><th>روش ورود</th><th>عضویت</th><th>آخرین فعالیت</th><th>شروع‌شده</th><th>حل‌شده</th><th>هوش‌واره امروز</th></tr></thead>
@@ -273,6 +295,13 @@ function UserTable({ users, total, now }: { users: readonly UserRow[]; total: nu
                     <span>{u.nickname || u.name || (u.provider === "anonymous" ? "مهمان" : "بی‌نام")}</span>
                     {u.nickname && u.name ? <bdi className="stats-email">{u.name}</bdi> : null}
                     {u.email ? <bdi className="stats-email">{u.email}</bdi> : null}
+                    {/* uid is missing until the matching adminStats is deployed. */}
+                    {u.uid && u.nickname ? (
+                      <button type="button" className="admin-button stats-rename" disabled={renaming}
+                        aria-label={`نام تازه برای ${u.nickname}`} onClick={() => void rename(u.uid, u.nickname)}>
+                        <Dices size={14} aria-hidden="true" />نام تازه
+                      </button>
+                    ) : null}
                   </span>
                 </td>
                 <td><span className={`stats-chip${u.provider === "anonymous" ? " stats-chip-guest" : ""}`}>{providerName(u.provider)}</span></td>

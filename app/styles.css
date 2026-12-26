@@ -4508,6 +4508,7 @@ h2 + .garden-puzzle {
 .stats-chip { padding: 2px 8px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-strong); font-size: 0.8rem; }
 .stats-chip-guest { background: #f1efef; color: var(--muted); }
 .stats-more { margin-top: 10px; }
+.stats-rename { align-self: flex-start; margin-top: 4px; font-size: 0.8rem; }
 @media (prefers-reduced-motion: reduce) { .stats-spin { animation: none; } }
 
 /* Narrow phones: the player's emoji needs the room, so decoration goes before the title wraps. */

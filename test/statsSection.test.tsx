@@ -2,7 +2,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildStats, type AdminStats } from "../functions/src/stats";
 
 const now = Date.now();
@@ -10,7 +10,9 @@ const response = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("../app/firebase", () => ({ functions: {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => async () => ({ data: response.data }) }));
 vi.mock("../app/puzzleLibrary", () => ({ usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }) }));
+vi.mock("../app/admin/adminApi", () => ({ renamePlayer: vi.fn() }));
 
+import { renamePlayer } from "../app/admin/adminApi";
 import { StatsSection } from "../app/admin/StatsSection";
 
 const stats = buildStats(
@@ -28,7 +30,38 @@ async function memberRows() {
   return within(screen.getAllByRole("table").at(-1)!).getAllByRole("row").slice(1);
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("StatsSection members", () => {
+  it("replaces an unsuitable name after asking", async () => {
+    response.data = stats;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    vi.mocked(renamePlayer).mockReset().mockResolvedValueOnce("سیب خندان").mockRejectedValueOnce(new Error("offline"));
+    render(<StatsSection />);
+    const guest = (await memberRows())[1]!;
+    const button = within(guest).getByRole("button", { name: "نام تازه برای پنگوئن خوش‌تیپ ۴۱" });
+    await userEvent.click(button);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("«پنگوئن خوش‌تیپ ۴۱»"));
+    expect(renamePlayer).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    expect(renamePlayer).toHaveBeenCalledExactlyOnceWith("b");
+    expect(guest).toHaveTextContent("سیب خندان");
+    expect(guest).not.toHaveTextContent("پنگوئن");
+    // The new name can be found and replaced again; a failure says so.
+    await userEvent.click(within(guest).getByRole("button", { name: "نام تازه برای سیب خندان" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("عوض‌کردن نام انجام نشد.");
+    expect(guest).toHaveTextContent("سیب خندان");
+    await userEvent.type(screen.getByRole("searchbox", { name: "جستجوی اعضا" }), "سیب");
+    expect(await memberRows()).toHaveLength(1);
+  });
+
+  it("offers no new name to a member without one, or with an older function", async () => {
+    response.data = { ...stats, users: [stats.users[2], { ...stats.users[0], uid: undefined }] };
+    render(<StatsSection />);
+    await memberRows();
+    expect(screen.queryByRole("button", { name: /نام تازه/ })).not.toBeInTheDocument();
+  });
+
   it("lists members by player name, keeping the Google name next to it, and finds them by it", async () => {
     response.data = stats;
     render(<StatsSection />);

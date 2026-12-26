@@ -33,6 +33,7 @@ import { validateStoredPuzzleJson } from "./puzzleValidation";
 import { db, storage, storageFileUrl } from "../firebase";
 import { isValidPuzzleId, type ImportFile, type PlannedDraft } from "./importPlan";
 import { toAsciiDigits } from "../persianNumbers";
+import { randomIdentity } from "../profileNames";
 import { ID_INVALID } from "../components/puzzleMeta";
 import { computeProgress, loadProgress, localProgressIds, recordEdit } from "../progress";
 
@@ -345,4 +346,19 @@ export async function createDraft(planned: PlannedDraft): Promise<void> {
       tx.set(draftRef(planned.id), { ...current, imagesPending: false });
     });
   } catch (error) { throw new DraftUploadError(planned.id, error); }
+}
+
+// Gives a player whose name doesn't belong in the public lists a random one. Security rules allow
+// admins only these three fields; the player's devices take the change over on their next sync.
+export async function renamePlayer(uid: string): Promise<string> {
+  const identity = randomIdentity();
+  const profile = doc(db, "users", uid, "meta", "profile");
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(profile);
+    if (!snap.exists()) throw new Error("This player has no profile");
+    // Later than the player's own edit, even one from a device whose clock is ahead.
+    const editedAt = Math.max(Date.now(), Number(snap.data().editedAt) + 1 || 0);
+    tx.update(profile, { name: identity.name, emoji: identity.emoji, editedAt });
+  });
+  return identity.name;
 }

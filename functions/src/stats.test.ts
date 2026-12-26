@@ -27,6 +27,7 @@ describe("buildStats", () => {
     expect(stats.daily.at(-1)).toEqual({ day: "2026-10-15", signups: 1, players: 1, solves: 1 });
     expect(stats.daily.find((d) => d.day === "2026-10-05")).toMatchObject({ players: 1 });
     expect(stats.users.map((u) => [u.email, u.played, u.solved, u.aiToday])).toEqual([["a@x.com", 1, 1, 3], ["", 1, 0, 0]]);
+    expect(stats.users.map((u) => u.uid)).toEqual(["a", "b"]);
     expect(stats.users.map((u) => u.nickname)).toEqual(["", "پنگوئن خوش‌تیپ ۴۱"]);
   });
 });
