@@ -25,6 +25,8 @@
     <p>هر بازیکن، با حساب یا بدون آن، یک نام مستعار و یک شکلک دارد که در Firebase ذخیره می‌شود. نام مستعار خودکار انتخاب می‌شود و می‌توانید آن را عوض کنید؛ نام گوگل یا ایمیل شما به‌جای آن استفاده نمی‌شود. در آینده ممکن است نام مستعار و جدول‌های حل‌شدهٔ شما در فهرست بازیکنان دیده شود. با گزینهٔ «مرا در فهرست‌های عمومی نشان نده» می‌توانید از آن خارج شوید.</p>
     <p>اگر از فرم «تماس با ما» استفاده کنید، متن پیام و تصویر اختیاری آن برای رسیدگی به درخواست شما به Firebase ارسال می‌شود.</p>
 
+    <p>اگر از «هوشواره» بپرسید، متن پرسش جدول و حروفی که برای آن وارد کرده‌اید برای پاسخ‌گویی به Google Gemini فرستاده می‌شود و فقط شمار پرسش‌های روزانهٔ شما ذخیره می‌شود.</p>
+
     <h2>گزارش‌ها و پیام‌های پشتیبانی</h2>
     <p>برای گزارش خطای جدول باید با یک حساب واقعی وارد شوید؛ گزارش و پیام‌های پیگیری‌شده به شناسه حساب شما پیوند داده می‌شوند. پیام تماس بدون ورود یا با نشست ناشناس نیز پذیرفته می‌شود، اما پیگیری‌نشده است: رسید ارسال می‌بینید، ولی نمی‌توانید آن را در برنامه دنبال کنید یا ادامه دهید. نشست ناشناس برای پیگیری حساب واقعی محسوب نمی‌شود.</p>
     <p>مدیران برنامه برای رسیدگی می‌توانند پیام‌ها و تصاویر پیوست‌شده را ببینند و در گفت‌وگوهای پیگیری‌شده پاسخ دهند. تصاویر پیوست‌شده خصوصی‌اند و فقط کاربران مجاز و مدیران می‌توانند آن‌ها را ببینند. برای محدودکردن ارسال‌های ناخواسته، سرور یک کلید مستعار مبتنی بر HMAC از نشانی شبکه و راز سمت سرور می‌سازد؛ خود نشانی شبکه را در این کلید ذخیره نمی‌کند.</p>
@@ -36,7 +38,8 @@
     <p>اطلاعات شما فروخته نمی‌شود. Google Firebase (احراز هویت، پایگاه داده و ذخیره‌سازی) داده‌های برنامه و درخواست‌های پشتیبانی را از طرف ما میزبانی می‌کند. سیاست حریم خصوصی گوگل: <a href="https://policies.google.com/privacy">policies.google.com/privacy</a></p>
 
     <h2>نگهداری و حذف اطلاعات</h2>
-    <p>اطلاعات پشتیبانی در Firebase ذخیره می‌شود تا درخواست برای رسیدگی در دسترس باشد. مدت نگهداری و حذف داده‌های پشتیبانی در این سیاست تضمین نشده است.</p>
+    <p>اطلاعات حساب تا وقتی آن را حذف نکرده‌اید نگه داشته می‌شود. از «تنظیمات حساب» در برنامه یا نسخهٔ وب می‌توانید حساب، پیشرفت، نام مستعار و پیام‌های پشتیبانی پیوندخورده به آن را پاک کنید. مراحل و جزئیات: <a href="delete-account.html">حذف حساب</a></p>
+    <p>پیام‌های تماسی که بدون ورود یا با حساب مهمان فرستاده می‌شوند به حسابی پیوند ندارند و با حذف حساب پاک نمی‌شوند.</p>
 
     <h2>کودکان</h2>
     <p>این برنامه محتوای مخصوص کودکان زیر ۱۳ سال ندارد و آگاهانه اطلاعاتی از آن‌ها جمع‌آوری نمی‌کند.</p>
@@ -60,6 +63,8 @@
       <p>Every player, signed in or not, has a nickname and an emoji, which are stored in Firebase. The nickname is chosen automatically and you can change it; your Google name or email is never used for it. In the future, your nickname and solved puzzles may appear in player lists. You can opt out with the “don't show me in public lists” option.</p>
       <p>If you use Contact Us, your message text and optional image are sent to Firebase so we can handle your request.</p>
 
+      <p>If you ask the AI helper, the clue text and the letters you entered for it are sent to Google Gemini to answer it, and only the number of your daily questions is stored.</p>
+
       <h2>Support reports and messages</h2>
       <p>You must use a real account to report a clue error. Tracked reports and contact conversations are linked to that account. Contact messages are also accepted while signed out or in an anonymous session, but those submissions are untracked: you receive a submission receipt and cannot follow or continue the conversation in the app. An anonymous session does not count as a real account for tracking.</p>
       <p>App administrators can read support messages and attached images to handle requests, and can reply to tracked conversations. Attachments are private and available only to authorized users and administrators. To limit unwanted submissions, the server derives a pseudonymous HMAC-based key from the network address and a server-side secret; it does not store the network address in that key.</p>
@@ -71,7 +76,8 @@
       <p>We do not sell your data. Google Firebase (authentication, database and storage) hosts app data and support requests on our behalf. See <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>.</p>
 
       <h2>Retention and deletion</h2>
-      <p>Support information is stored in Firebase so requests can be handled. This policy does not promise a retention period or deletion timeline for support data.</p>
+      <p>Account data is kept until you delete it. In Account settings, in the app or the web version, you can delete your account, progress, nickname and the support messages linked to it. Steps and details: <a href="delete-account.html">Delete your account</a></p>
+      <p>Contact messages sent while signed out or as a guest are not linked to an account and are not removed when an account is deleted.</p>
 
       <h2>Children</h2>
       <p>The app is not directed at children under 13 and we do not knowingly collect data from them.</p>
