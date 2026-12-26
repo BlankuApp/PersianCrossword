@@ -34,6 +34,7 @@ vi.mock("../app/AuthContext", () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
+vi.mock("../app/puzzleSolvers", () => ({ loadSolvers: () => null, refreshSolvers: async () => null }));
 vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: async () => {} }));
 vi.mock("../app/puzzleLibrary", () => ({
   usePuzzleLibrary: () => ({ puzzles: [], ready: true, sync: "ok" }),
@@ -432,6 +433,74 @@ describe("Persian crossword UI", () => {
       pushChanges.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  describe("the card after solving", () => {
+    const KEY = "persian-crossword:sample-10x10-garden";
+    const board = normalizeGridDirection(json10) as unknown as { grid: (string | null)[][] };
+    const cells = Object.fromEntries(board.grid.flatMap((row, r) => row.flatMap((letter, c) => (letter ? [[`${r},${c}`, letter]] : []))));
+    const [last, letter] = Object.entries(cells)[0]!;
+    const [row, col] = last.split(",").map((n) => Number(n) + 1);
+    const allButLast = Object.fromEntries(Object.entries(cells).filter(([key]) => key !== last));
+    const store = (letters: Record<string, string>) => window.localStorage.setItem(KEY, JSON.stringify({ cells: letters }));
+    const card = () => screen.queryByRole("dialog", { name: "آفرین، جدول کامل شد!" });
+    const typeLast = async () => {
+      const user = userEvent.setup();
+      await user.click(screen.getByLabelText(`ردیف ${row} ستون ${col}`));
+      await user.keyboard(letter as string);
+      return user;
+    };
+
+    it("opens on the last letter, once", async () => {
+      store(allButLast);
+      render(<SolverPage id="sample-10x10-garden" json={json10} />);
+      expect(card()).toBeNull();
+      const user = await typeLast();
+      expect(card()).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "دیدن جدول" }));
+      expect(card()).toBeNull();
+      await typeLast();
+      expect(card()).toBeNull();
+    });
+
+    it("stays away when the letters were already there or came from another device", () => {
+      store(allButLast);
+      const { rerender } = render(<SolverPage id="sample-10x10-garden" json={json10} />);
+      store(cells as Record<string, string>);
+      authState.syncVersion = 1;
+      rerender(<SolverPage id="sample-10x10-garden" json={json10} />);
+      expect(screen.getByLabelText(`ردیف ${row} ستون ${col}`)).toHaveTextContent(letter as string);
+      expect(card()).toBeNull();
+    });
+
+    it("gives a touch device its keyboard back without opening the on-screen one", async () => {
+      Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
+      try {
+        store(allButLast);
+        render(<SolverPage id="sample-10x10-garden" json={json10} />);
+        const user = await typeLast();
+        await user.click(screen.getByRole("button", { name: "دیدن جدول" }));
+        expect(document.activeElement).toHaveAttribute("role", "grid");
+      } finally {
+        Reflect.deleteProperty(navigator, "maxTouchPoints");
+      }
+    });
+
+    it.each([["published", true], ["draft", false]] as const)("with an admin's editor on a %s puzzle: %s, like the menu item", async (kind, shown) => {
+      store(allButLast);
+      render(<SolverPage id="sample-10x10-garden" json={json10} editor={{ kind, save: async () => {} }} />);
+      expect(screen.queryAllByRole("button", { name: "دربارهٔ این جدول", hidden: true })).toHaveLength(shown ? 1 : 0);
+      await typeLast();
+      expect(card() !== null).toBe(shown);
+    });
+
+    it("has its numbers in the menu too", async () => {
+      const user = userEvent.setup();
+      render(<SolverPage id="sample-10x10-garden" json={json10} />);
+      await user.click(screen.getByRole("button", { name: "گزینه‌های بیشتر" }));
+      await user.click(screen.getByRole("button", { name: "دربارهٔ این جدول" }));
+      expect(screen.getByRole("dialog", { name: "دربارهٔ این جدول" })).toHaveTextContent("جدول نمونه با تم باغ و گل");
+    });
   });
 
   it("preserves the selected cell when cloud sync refreshes progress", async () => {

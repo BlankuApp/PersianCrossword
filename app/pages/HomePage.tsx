@@ -47,7 +47,7 @@ const ITEMS_PER_PAGE = 25;
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   if (!iso) return "—";
   try {
     return new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "short", day: "numeric" }).format(

@@ -4462,6 +4462,10 @@ h2 + .garden-puzzle {
 .meta-summary > div { display: flex; gap: 8px; }
 .meta-summary dt { color: var(--muted); }
 .meta-summary dd { margin: 0; }
+.puzzle-info { gap: 14px; outline: none; }
+.puzzle-info :is(h2, p, .meta-summary, .garden-newcomers) { margin: 0; }
+.puzzle-info button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--control-border); border-radius: 8px; }
+.puzzle-info .confirm-modal-primary { border-color: var(--brand); }
 .meta-summary-edit { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .meta-dialog { max-height: 90vh; overflow-y: auto; text-align: start; }
 .meta-dialog-note { margin: 0 0 8px; color: var(--muted); font-size: 0.85rem; }

@@ -36,6 +36,13 @@ export function markWhatsNewSeen(): string {
 // Newest first.
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    date: "2026-12-28",
+    title: "چه کسانی این جدول را حل کرده‌اند؟",
+    body:
+      "وقتی جدولی را کامل کنید، می‌بینید چه بازیکنان دیگری آن را کامل کرده‌اند. " +
+      "همین را هر وقت خواستید در سه‌نقطهٔ بالای جدول و «دربارهٔ این جدول» پیدا می‌کنید.",
+  },
+  {
     date: "2026-12-27",
     title: "باغ انار",
     body:
