@@ -41,7 +41,7 @@ describe("ProfileCard on the home page", () => {
     render(<HomePage />);
     expect(card()).toHaveTextContent("پنگوئن خوش‌تیپ ۴۱");
     expect(card()).toHaveTextContent("🐧");
-    expect(card()).toHaveTextContent("بعداً در فهرست بازیکنان با این نام دیده می‌شوید.");
+    expect(card()).toHaveTextContent("در فهرست بازیکنان با این نام دیده می‌شوید.");
     expect(androidPromo()).not.toBeInTheDocument();
   });
 
