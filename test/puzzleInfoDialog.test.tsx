@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { StoredSolvers } from "../app/puzzleSolvers";
 
@@ -11,6 +11,7 @@ const solvers = vi.hoisted(() => ({
 vi.mock("../app/puzzleSolvers", () => ({ loadSolvers: () => solvers.stored, refreshSolvers: () => solvers.refresh() }));
 
 import { PuzzleInfoDialog } from "../app/components/PuzzleInfoDialog";
+import { loadProfile, saveProfile } from "../app/profile";
 import { saveMirror } from "../app/progress";
 import type { CrosswordJson } from "../src/index";
 import { names, seedPlayer } from "./communityFixtures";
@@ -75,6 +76,24 @@ describe("the card after solving", () => {
   });
 });
 
+// The letter tray acts on pointerup, so the browser sends that tap's click to the card that just opened.
+it("ignores the click of the tap that opened it", async () => {
+  const dialog = await show(null, true);
+  fireEvent.click(dialog.parentElement!, { detail: 1 });
+  fireEvent.click(screen.getByRole("button", { name: "فهرست جدول‌ها" }), { detail: 1 });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onHome).not.toHaveBeenCalled();
+  await userEvent.click(dialog.parentElement!);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("works from the keyboard", async () => {
+  await show(null, true);
+  screen.getByRole("button", { name: "دیدن جدول" }).focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 describe("about this puzzle", () => {
   it("shows the puzzle's details and numbers", async () => {
     const dialog = await show(data(5, 3, named(3)), false);
@@ -117,5 +136,22 @@ describe("about this puzzle", () => {
     solvedAt(1100); // someone else with the same name
     await show(data(2, 2, own), false);
     expect(await screen.findByText("پنگوئن خوش‌تیپ")).toBeInTheDocument();
+  });
+
+  it("doesn't mark a name while hidden, just renamed, or with the solve still on the device", async () => {
+    const own = [{ name: "پنگوئن خوش‌تیپ", emoji: "🐧" }];
+    const entry = { status: "done" as const, percent: 100, v: 1, dirty: false, playedAt: 900, solvedAt: 900 };
+    const cases = [
+      () => seedPlayer({ hidden: true }),
+      () => { seedPlayer(); saveProfile({ ...loadProfile(), editedAt: 1100 }); },
+      () => seedPlayer(),
+    ];
+    for (const [i, seed] of cases.entries()) {
+      seed();
+      saveMirror({ owner: "me", ownerAnonymous: true, entries: { p1: { ...entry, dirty: i === 2 } } });
+      await show(data(1, 1, own), false);
+      expect(await screen.findByText("پنگوئن خوش‌تیپ")).toBeInTheDocument();
+      cleanup();
+    }
   });
 });

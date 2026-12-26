@@ -473,6 +473,19 @@ describe("Persian crossword UI", () => {
       expect(card()).toBeNull();
     });
 
+    it("gives a touch device its keyboard back without opening the on-screen one", async () => {
+      Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
+      try {
+        store(allButLast);
+        render(<SolverPage id="sample-10x10-garden" json={json10} />);
+        const user = await typeLast();
+        await user.click(screen.getByRole("button", { name: "دیدن جدول" }));
+        expect(document.activeElement).toHaveAttribute("role", "grid");
+      } finally {
+        Reflect.deleteProperty(navigator, "maxTouchPoints");
+      }
+    });
+
     it("is not for an admin's editor, nor is the menu item", async () => {
       store(allButLast);
       render(<SolverPage id="sample-10x10-garden" json={json10} editor={{ kind: "published", save: async () => {} }} />);

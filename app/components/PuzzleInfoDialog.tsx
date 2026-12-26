@@ -35,6 +35,7 @@ export function PuzzleInfoDialog({ id, json, solvedNow, onClose, onHome }: Puzzl
   const [loading, setLoading] = useState(true);
   const profile = useProfile();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const pressedRef = useRef(false);
 
   useEffect(() => dialogRef.current?.focus(), []);
   useEffect(() => {
@@ -50,9 +51,10 @@ export function PuzzleInfoDialog({ id, json, solvedNow, onClose, onHome }: Puzzl
   }, []);
 
   const { players, solved, names } = data?.puzzles[id] ?? { players: 0, solved: 0, names: [] };
-  // Names aren't unique: before their own solve was counted, the same name is somebody else.
-  const solvedAt = loadMirror().entries[id]?.solvedAt;
-  const counted = data !== null && solvedAt !== undefined && solvedAt <= data.generatedAt;
+  // Names aren't unique: unless this solve was counted under this name, the same name is somebody else.
+  const entry = loadMirror().entries[id];
+  const counted = data !== null && entry?.solvedAt !== undefined && !entry.dirty && !profile.hidden
+    && Math.max(entry.solvedAt, profile.editedAt) <= data.generatedAt;
   const ownIndex = counted ? names.findIndex(({ name, emoji }) => name === profile.name && emoji === profile.emoji) : -1;
   const uncounted = solved - names.length;
 
@@ -62,7 +64,18 @@ export function PuzzleInfoDialog({ id, json, solvedNow, onClose, onHome }: Puzzl
   ].filter((row): row is [string, string] => !!row[1]);
 
   return (
-    <div className="solution-modal-backdrop" onClick={onClose}>
+    <div
+      className="solution-modal-backdrop"
+      onClick={onClose}
+      // The letter tray acts on pointerup, so the click of the tap that solved the puzzle lands here:
+      // take only clicks pressed here, or made by the keyboard (detail 0).
+      onPointerDownCapture={() => {
+        pressedRef.current = true;
+      }}
+      onClickCapture={(event) => {
+        if (event.detail > 0 && !pressedRef.current) event.stopPropagation();
+      }}
+    >
       <div
         ref={dialogRef}
         className="solution-modal confirm-modal puzzle-info"

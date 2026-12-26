@@ -75,6 +75,8 @@ const MIN_POPULAR_PLAYERS = 3;
 const MIN_HARDEST_PLAYERS = 10;
 const MAX_NEWCOMERS = 8;
 const MAX_SOLVER_NAMES = 10;
+// Hundreds of puzzles share one document of at most 1 MiB; a real name stays far below this.
+const MAX_SOLVER_NAME_BYTES = 100;
 // A first-seen player with more puzzles than this is an old one whose letters just reached the
 // cloud; an upgraded device dates them all "now" (upgradeLocalProgress), so playedAt can't tell.
 const MAX_FIRST_PUZZLES = 3;
@@ -234,7 +236,7 @@ export function buildCommunity(
 
   const solvers = Object.fromEntries(puzzles.filter((p) => p.players > 0).map(({ id, players: count, solved }) => {
     const names = players
-      .flatMap(({ profile, marks, solvedAt }) => (profile && marks.get(id)?.[1] === 100 ? [{ ...profile, at: solvedAt.get(id) ?? 0 }] : []))
+      .flatMap(({ profile, marks, solvedAt }) => (profile && Buffer.byteLength(profile.name) <= MAX_SOLVER_NAME_BYTES && marks.get(id)?.[1] === 100 ? [{ ...profile, at: solvedAt.get(id) ?? 0 }] : []))
       .sort((a, b) => b.at - a.at)
       .slice(0, MAX_SOLVER_NAMES)
       .map(({ name, emoji }) => ({ name, emoji }));

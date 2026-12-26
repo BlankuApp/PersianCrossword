@@ -317,7 +317,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
 
   function closePuzzleInfo(): void {
     setPuzzleInfo(null);
-    if (!isTouch) focusInput();
+    // The board takes a touch laptop's keys without opening a phone's keyboard, as the input would.
+    if (isTouch) boardRef.current?.focus({ preventScroll: true });
+    else focusInput();
   }
 
   function closeHelp(): void {

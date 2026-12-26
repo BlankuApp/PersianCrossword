@@ -85,7 +85,7 @@ const io: CommunityIo = {
     await stateFile().save(JSON.stringify(state), { contentType: "application/json", resumable: false });
   },
   // JSON text: Firestore would index every field of a map, and allows only 40,000 index entries.
-  // shortcut: one document, at most 1 MiB (about 1,500 puzzles with ten names each); split it per pack beyond that.
+  // shortcut: one document, at most 1 MiB (about 750 puzzles with ten names of the longest kind); split it per pack beyond that.
   async writeSolvers(solvers, now) {
     await getFirestore().doc("community/puzzles").set({ schema: 1, generatedAt: now, puzzles: JSON.stringify(solvers) });
   },

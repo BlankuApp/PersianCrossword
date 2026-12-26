@@ -46,6 +46,12 @@ describe("runCommunityUpdate", () => {
     expect(calls.some((c) => c.startsWith("write"))).toBe(false);
   });
 
+  it("keeps everyone's points when the solvers can't be written", async () => {
+    io.writeSolvers = () => Promise.reject(new Error("too large"));
+    await expect(runCommunityUpdate(io, now)).rejects.toThrow("too large");
+    expect(written.state!.players).toEqual({ a: { n1: [100, 100] } });
+  });
+
   it("keeps the old state when the summary fails", async () => {
     io.writeSummary = () => Promise.reject(new Error("x"));
     await expect(runCommunityUpdate(io, now)).rejects.toThrow("x");

@@ -304,6 +304,11 @@ describe("who solved a puzzle", () => {
     expect(solvers.n1!.names).toEqual(named("d", "a", "b", "c"));
   });
 
+  it("only counts a player whose name is far longer than any real one", () => {
+    const { solvers } = run([player("a", { n1: done() }, { profile: profile("a", { name: "بّّّ".repeat(29) }) })], null);
+    expect(solvers.n1).toEqual({ players: 1, solved: 1, names: [] });
+  });
+
   it("holds no uid and no unpublished puzzle", () => {
     const { solvers } = run([player("uid-one", { n1: done(), gone: done() }, { profile: profile("x") })], null);
     expect(Object.keys(solvers)).toEqual(["n1"]);
