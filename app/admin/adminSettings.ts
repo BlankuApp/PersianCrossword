@@ -27,9 +27,9 @@ export function loadPhotoSettings() {
     model: text(photo.model, DEFAULT_PHOTO_MODEL),
     reasoningEffort: (REASONING_EFFORTS.some(([value]) => value === photo.reasoningEffort) ? photo.reasoningEffort : "high") as ReasoningEffort,
     rows: size(photo.rows), cols: size(photo.cols),
-    variant: (photo.variant === "special" ? "special" : "normal") as PuzzleVariant,
+    variant: (photo.variant === "special" || photo.variant === "easy" ? photo.variant : "normal") as PuzzleVariant,
     puzzleNumber: /^[0-9۰-۹٠-٩]{0,8}$/.test(text(photo.puzzleNumber)) ? toPersianDigits(text(photo.puzzleNumber)) : "",
-    meta: { title: text(meta.title), newspaper: text(meta.newspaper), difficulty: text(meta.difficulty, photo.variant === "special" ? "ویژه" : "عادی"), author: text(meta.author) } satisfies MetaTextFields,
+    meta: { title: text(meta.title), newspaper: text(meta.newspaper), difficulty: text(meta.difficulty), author: text(meta.author) } satisfies MetaTextFields,
   };
 }
 

@@ -4,10 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   auth: { user: { uid: "me" } as { uid: string } | null, loading: false, syncVersion: 0 },
-  puzzles: [] as { id: string; title: string; difficulty: string; error?: string }[],
 }));
 vi.mock("../app/AuthContext", () => ({ useAuth: () => state.auth }));
-vi.mock("../app/puzzleLibrary", () => ({ usePuzzleLibrary: () => ({ puzzles: state.puzzles, ready: true, sync: "ok" }) }));
 vi.mock("../app/cloudCommunity", () => ({ refreshCommunity: vi.fn(async () => {}) }));
 
 import { refreshCommunity } from "../app/cloudCommunity";
@@ -22,7 +20,6 @@ const week = () => region("برترین‌های این هفته");
 beforeEach(() => {
   localStorage.clear();
   state.auth = { user: { uid: "me" }, loading: false, syncVersion: 0 };
-  state.puzzles = [{ id: "p1", title: "ایران ۸۹۴۲", difficulty: "ویژه" }];
   vi.mocked(refreshCommunity).mockReset().mockResolvedValue();
   seedPlayer();
 });
@@ -74,30 +71,11 @@ describe("CommunityStrip", () => {
     expect(week()).toHaveTextContent("۹۰ امتیاز");
   });
 
-  it("opens the popular puzzle", () => {
-    saveCommunity(community({ popular: [{ id: "p1", players: 5 }] }));
-    render(<CommunityStrip />);
-    const card = region("محبوب‌ترین جدول هفته")!;
-    expect(card).toHaveTextContent("ایران ۸۹۴۲");
-    expect(card).toHaveTextContent("ویژه");
-    expect(within(card).getByRole("link", { name: /باز کردن/ })).toHaveAttribute("href", "#/puzzle/p1");
-  });
-
-  it("skips a popular puzzle this device doesn't have", () => {
-    saveCommunity(community({ popular: [{ id: "gone", players: 9 }, { id: "p1", players: 5 }] }));
-    const { unmount } = render(<CommunityStrip />);
-    expect(region("محبوب‌ترین جدول هفته")).toHaveTextContent("ایران ۸۹۴۲");
-    unmount();
-    state.puzzles = [];
-    render(<CommunityStrip />);
-    expect(region("محبوب‌ترین جدول هفته")).not.toBeInTheDocument();
-  });
-
   it("drops last week's numbers", () => {
-    saveCommunity(community({ weekStart: Date.now() - 8 * DAY, popular: [{ id: "p1", players: 5 }] }));
+    saveCommunity(community({ weekStart: Date.now() - 8 * DAY }));
     render(<CommunityStrip />);
     expect(region("برترین‌های همیشه")).toBeInTheDocument();
-    expect(region("محبوب‌ترین جدول هفته")).not.toBeInTheDocument();
+    expect(week()).not.toBeInTheDocument();
   });
 
   it("renders nothing without data, and asks for some once the account is known", () => {

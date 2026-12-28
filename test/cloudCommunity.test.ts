@@ -18,7 +18,7 @@ import { loadCommunity, saveCommunity } from "../app/community";
 
 const SUMMARY = "community/summary";
 const STANDING = "users/me/community/standing";
-const summary = { schema: 1 as const, generatedAt: 5, weekStart: 1, week: [], all: [], popular: [], hardest: null, newcomers: [] };
+const summary = { schema: 1 as const, generatedAt: 5, weekStart: 1, week: [], all: [], hardest: null, newcomers: [] };
 const standing = { weekStart: 1, week: null, all: { points: 5, rank: 1 } };
 
 beforeEach(() => {

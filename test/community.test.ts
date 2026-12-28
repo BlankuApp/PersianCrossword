@@ -12,7 +12,7 @@ const weekStart = now - 2 * DAY;
 const rows = (n: number, top = 900) => Array.from({ length: n }, (_, i) => ({ name: `بازیکن ${i + 1}`, emoji: "🐧", points: top - i * 10 }));
 const summary = (extra: Partial<CommunitySummary> = {}): CommunitySummary => ({
   schema: 1, generatedAt: now - 3_600_000, weekStart, week: rows(20), all: rows(20, 9000),
-  popular: [{ id: "p1", players: 4 }], hardest: { id: "p2", players: 20, solved: 3 }, newcomers: [{ name: "تازه", emoji: "🍉" }], ...extra,
+  hardest: { id: "p2", players: 20, solved: 3 }, newcomers: [{ name: "تازه", emoji: "🍉" }], ...extra,
 });
 const standing = (extra: Partial<Standing> = {}): Standing => ({
   weekStart, week: { points: 160, rank: 12 }, all: { points: 700, rank: 40 }, ...extra,
@@ -34,7 +34,7 @@ describe("the copy on the device", () => {
     for (const raw of [
       "{", "null", "{}", JSON.stringify({ ...stored(), summary: undefined }), JSON.stringify({ ...stored(), fetchedAt: "x" }),
       broken({ week: "x" }), broken({ all: [{ emoji: "🐧", points: 1 }] }), broken({ week: [null] }), broken({ schema: 2 }),
-      broken({ popular: [{ id: 1 }] }), broken({ hardest: {} }), broken({ newcomers: null }), broken({ generatedAt: null }),
+      broken({ hardest: {} }), broken({ newcomers: null }), broken({ generatedAt: null }),
     ]) {
       localStorage.setItem(COMMUNITY_KEY, raw);
       expect(loadCommunity(), raw).toBeNull();

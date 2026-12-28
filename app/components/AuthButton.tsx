@@ -11,14 +11,15 @@ import {
 } from "firebase/auth";
 import { Capacitor } from "@capacitor/core";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
-import { ChevronDown, LogOut, PencilLine, ShieldCheck } from "lucide-react";
+import { ChevronDown, CloudCheck, LogOut, Mail, MessageCircleQuestion, MonitorSmartphone, PencilLine, ShieldCheck } from "lucide-react";
 import { auth } from "../firebase";
 import { useAuth, type SyncStatus } from "../AuthContext";
 import { useProfile } from "../profile";
 import { listPuzzles } from "../puzzleLibrary";
 import { loadGeminiKey, loadMirror, saveGeminiKey } from "../progress";
-import { puzzleStatus } from "../puzzleListQuery";
+import { levelRank, puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
+import { needsGoogleRedirect, startGoogleRedirect } from "../googleRedirect";
 import { canBeGuest, holdGuest, useGuestPending } from "../guestSession";
 import { isRealUser, subscribeOwnThreads } from "../support/supportApi";
 import { Emoji } from "./Emoji";
@@ -49,6 +50,16 @@ function GoogleIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+// The fruit of assets/favicon.svg without its red square.
+function PomegranateArt() {
+  return (
+    <svg className="auth-login-art" viewBox="30 10 196 240" fill="currentColor" aria-hidden="true">
+      <path d="M104,62 L96,18 L115,38 L128,12 L141,38 L160,18 L152,62 Z" />
+      <path fillRule="evenodd" d="M128,52 A96,96 0 1 1 127.99,52 Z M86,98 H114 A8,8 0 0 1 122,106 V134 A8,8 0 0 1 114,142 H86 A8,8 0 0 1 78,134 V106 A8,8 0 0 1 86,98 Z M86,154 H114 A8,8 0 0 1 122,162 V190 A8,8 0 0 1 114,198 H86 A8,8 0 0 1 78,190 V162 A8,8 0 0 1 86,154 Z M142,154 H170 A8,8 0 0 1 178,162 V190 A8,8 0 0 1 170,198 H142 A8,8 0 0 1 134,190 V162 A8,8 0 0 1 142,154 Z" />
+    </svg>
+  );
+}
+
 function computeDifficultyStats(): readonly DifficultyStats[] {
   const byLabel = new Map<string, { solved: number; inProgress: number; untouched: number }>();
   const entries = loadMirror().entries;
@@ -61,7 +72,7 @@ function computeDifficultyStats(): readonly DifficultyStats[] {
     else row.untouched++;
     byLabel.set(label, row);
   }
-  return [...byLabel].map(([label, row]) => ({
+  return [...byLabel].sort(([a], [b]) => levelRank(a) - levelRank(b)).map(([label, row]) => ({
     label,
     ...row,
     total: row.solved + row.inProgress + row.untouched,
@@ -80,12 +91,13 @@ function syncStatusText({ kind, unsent }: SyncStatus): string {
 export function UserMenu() {
   const { name, emoji } = useProfile();
   const [editingName, setEditingName] = useState(false);
-  const { user, loading, isAdmin, signOut, syncVersion, syncStatus, syncNow } = useAuth();
+  const { user, loading, isAdmin, signOut, deleteAccount, syncVersion, syncStatus, syncNow } = useAuth();
   // Until the saved session is restored, the device's own record keeps a real account from looking like a guest.
   const guest = loading ? canBeGuest() : !isRealUser(user);
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<UserMenuTab>("activity");
   const [signingOut, setSigningOut] = useState(false);
+  const [deletion, setDeletion] = useState<"running" | "failed" | "done" | null>(null);
   const [savedGeminiKey, setSavedGeminiKey] = useState(loadGeminiKey);
   const [geminiKey, setGeminiKey] = useState(savedGeminiKey);
   const [keyNotice, setKeyNotice] = useState<string | null>(null);
@@ -128,8 +140,20 @@ export function UserMenu() {
     }
   }
 
+  async function handleDeleteAccount() {
+    if (!window.confirm("حساب، پیشرفت جدول‌ها، نام مستعار و پیام‌های پشتیبانی شما برای همیشه پاک می‌شود. این کار برگشت‌پذیر نیست. حساب حذف شود؟")) return;
+    setDeletion("running");
+    try {
+      await deleteAccount();
+      setDeletion("done");
+    } catch {
+      setDeletion("failed");
+    }
+  }
+
   function handleMenuToggle() {
     if (!open) {
+      if (deletion !== "running") setDeletion(null);
       const storedKey = loadGeminiKey();
       setActiveTab("activity");
       setSavedGeminiKey(storedKey);
@@ -366,6 +390,22 @@ export function UserMenu() {
                   وارد کنید. کلید فقط در همین مرورگر ذخیره می‌شود.
                 </p>
               </div>
+
+              {user ? (
+                <div className="auth-delete-section">
+                  <button type="button" className="auth-clear-key" onClick={handleDeleteAccount} disabled={deletion === "running" || signingOut}>
+                    {deletion === "running" ? "در حال حذف…" : "حذف حساب"}
+                  </button>
+                  <p className="auth-gemini-hint">
+                    حساب و همهٔ اطلاعات آن برای همیشه پاک می‌شود.{" "}
+                    <a href="https://blankuapp.github.io/PersianCrossword/delete-account.html" target="_blank" rel="noopener">چه چیزهایی پاک می‌شود؟</a>
+                  </p>
+                  {deletion === "failed" ? (
+                    <p className="auth-error" role="alert">حذف حساب کامل نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</p>
+                  ) : null}
+                </div>
+              ) : null}
+              {deletion === "done" ? <div className="auth-delete-section"><p className="auth-key-notice" role="status">حساب و اطلاعات شما پاک شد.</p></div> : null}
             </div>
 
             {/* A guest account can't be signed back into, so a guest isn't offered a way out of it. */}
@@ -374,7 +414,7 @@ export function UserMenu() {
                 type="button"
                 className="auth-btn auth-signout-btn"
                 onClick={handleSignOut}
-                disabled={signingOut}
+                disabled={signingOut || deletion === "running"}
               >
                 <LogOut size={16} strokeWidth={2} aria-hidden="true" />
                 {signingOut ? "در حال ذخیره…" : "خروج از حساب"}
@@ -395,6 +435,12 @@ interface AuthButtonProps {
   label?: string;
 }
 
+const MODE_TEXT: Readonly<Record<EmailMode, { name: string; title: string; subtitle: string }>> = {
+  signin: { name: "ورود", title: "خوش آمدید", subtitle: "با حساب، پیشرفت شما روی همهٔ دستگاه‌ها همراهتان است." },
+  signup: { name: "ساخت حساب", title: "ساخت حساب", subtitle: "با حساب، پیشرفت شما روی همهٔ دستگاه‌ها همراهتان است." },
+  reset: { name: "بازیابی رمز عبور", title: "بازیابی رمز عبور", subtitle: "پیوند ساختن رمز تازه را به ایمیل شما می‌فرستیم." },
+};
+
 const AUTH_ERRORS: Readonly<Record<string, string>> = {
   "auth/email-already-in-use": "این ایمیل قبلاً ثبت شده است.",
   "auth/invalid-credential": "ایمیل یا رمز عبور نادرست است.",
@@ -406,7 +452,7 @@ const AUTH_ERRORS: Readonly<Record<string, string>> = {
   "auth/weak-password": "رمز عبور باید دست‌کم ۶ نویسه باشد.",
 };
 
-function authErrorMessage(error: unknown): string {
+export function authErrorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "code" in error) {
     const message = AUTH_ERRORS[String(error.code)];
     if (message) return message;
@@ -425,6 +471,7 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<EmailMode>(initialMode);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -466,6 +513,10 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
   }
 
   async function handleGoogleSignIn() {
+    if (!isNative && needsGoogleRedirect()) {
+      startGoogleRedirect(); // finished by finishGoogleRedirect when the app loads again
+      return;
+    }
     await runAuth(async () => {
       if (!isNative) {
         await signInWithPopup(auth, new GoogleAuthProvider());
@@ -507,6 +558,7 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
         className={`auth-btn${className ? ` ${className}` : ""}`}
         onClick={() => {
           chooseMode(initialMode);
+          setEmailOpen(false);
           setOpen(true);
         }}
       >
@@ -517,10 +569,10 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
         createPortal(
           <div className="auth-modal-backdrop" onClick={() => setOpen(false)}>
             <div
-              className="auth-modal"
+              className="auth-modal auth-login"
               role="dialog"
               aria-modal="true"
-              aria-labelledby="auth-modal-title"
+              aria-label={MODE_TEXT[mode].name}
               onClick={(event) => event.stopPropagation()}
             >
               <button
@@ -532,104 +584,115 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
               >
                 ✕
               </button>
-              <h2 id="auth-modal-title">
-                {mode === "signup" ? "ساخت حساب" : mode === "reset" ? "بازیابی رمز عبور" : "ورود"}
-              </h2>
+              <header className="auth-login-head">
+                <PomegranateArt />
+                <h2>{MODE_TEXT[mode].title}</h2>
+                <p>{MODE_TEXT[mode].subtitle}</p>
+              </header>
 
-              <div className="auth-sync-info">
-                <p>
-                  با ورود یا ساخت حساب، وضعیت حل جدول‌های شما در فضای ابری ذخیره و همگام می‌شود؛
-                  بنابراین می‌توانید در نسخهٔ وب یا دستگاه دیگری از همان‌جا ادامه دهید و هنگام
-                  تعویض دستگاه، پیشرفت خود را بازیابی کنید.
-                </p>
-                <p>برای انتقال بین دستگاه‌ها، در هر دو دستگاه با یک حساب وارد شوید.</p>
-                <p>
-                  بدون حساب هم پیشرفت شما ذخیره می‌شود، اما با پاک‌کردن برنامه یا تعویض دستگاه از دست می‌رود.
-                </p>
-                <p>
-                  کاربران دارای حساب روزانه {fa(FREE_AI_LIMITS.account)} پرسش رایگان از هوشواره دارند (مهمان‌ها{" "}
-                  {fa(FREE_AI_LIMITS.guest)}).
-                </p>
-              </div>
+              <div className="auth-login-body">
+                {!emailOpen ? (
+                  <ul className="auth-login-benefits">
+                    <li><MonitorSmartphone size={22} aria-hidden="true" /><span>ادامهٔ حل روی هر دستگاه</span></li>
+                    <li><CloudCheck size={22} aria-hidden="true" /><span>پیشرفت شما با تعویض گوشی گم نمی‌شود</span></li>
+                    <li><MessageCircleQuestion size={22} aria-hidden="true" /><span>روزی {fa(FREE_AI_LIMITS.account)} پرسش رایگان از هوشواره</span></li>
+                  </ul>
+                ) : null}
 
-              <button
-                type="button"
-                className="auth-btn auth-btn-block auth-google-btn"
-                onClick={handleGoogleSignIn}
-                disabled={waiting}
-              >
-                ورود با گوگل
-              </button>
+                {mode !== "reset" ? (
+                  <button
+                    type="button"
+                    className={`auth-btn auth-btn-block auth-google-btn${emailOpen ? "" : " auth-primary-btn"}`}
+                    onClick={handleGoogleSignIn}
+                    disabled={waiting}
+                  >
+                    <span className="auth-google-mark"><GoogleIcon size={18} /></span>
+                    ورود با گوگل
+                  </button>
+                ) : null}
 
-              <div className="auth-divider" aria-hidden="true"><span>یا</span></div>
-
-              <form className="auth-form" onSubmit={handleEmailSubmit}>
-                <label htmlFor="auth-email">ایمیل</label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  disabled={busy}
-                  required
-                />
-
-                {mode !== "reset" && (
+                {!emailOpen ? (
+                  <button type="button" className="auth-btn auth-btn-block" onClick={() => setEmailOpen(true)} disabled={busy}>
+                    <Mail size={20} aria-hidden="true" />
+                    ورود یا ساخت حساب با ایمیل
+                  </button>
+                ) : (
                   <>
-                    <label htmlFor="auth-password">رمز عبور</label>
-                    <input
-                      id="auth-password"
-                      type="password"
-                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      disabled={busy}
-                      minLength={6}
-                      required
-                    />
+                    {mode !== "reset" ? <div className="auth-divider" aria-hidden="true"><span>یا با ایمیل</span></div> : null}
+
+                    <form className="auth-form" onSubmit={handleEmailSubmit}>
+                      <label htmlFor="auth-email">ایمیل</label>
+                      <input
+                        id="auth-email"
+                        autoFocus
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        disabled={busy}
+                        required
+                      />
+
+                      {mode !== "reset" && (
+                        <>
+                          <label htmlFor="auth-password">رمز عبور</label>
+                          <input
+                            id="auth-password"
+                            type="password"
+                            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            disabled={busy}
+                            minLength={6}
+                            required
+                          />
+                        </>
+                      )}
+
+                      <button type="submit" className="auth-btn auth-btn-block auth-primary-btn" disabled={waiting}>
+                        {busy
+                          ? "لطفاً صبر کنید…"
+                          : mode === "signup"
+                            ? "ساخت حساب"
+                            : mode === "reset"
+                              ? "ارسال پیوند بازنشانی"
+                              : "ورود با ایمیل"}
+                      </button>
+                    </form>
                   </>
                 )}
 
-                <button type="submit" className="auth-btn auth-btn-block auth-primary-btn" disabled={waiting}>
-                  {busy
-                    ? "لطفاً صبر کنید…"
-                    : mode === "signup"
-                      ? "ساخت حساب"
-                      : mode === "reset"
-                        ? "ارسال پیوند بازنشانی"
-                        : "ورود با ایمیل"}
-                </button>
-              </form>
+                {guestPending && !busy ? <p className="auth-notice" role="status">لطفاً صبر کنید…</p> : null}
+                {error && <p className="auth-error" role="alert">{error}</p>}
+                {notice && <p className="auth-notice" role="status">{notice}</p>}
 
-              {guestPending && !busy ? <p className="auth-notice" role="status">لطفاً صبر کنید…</p> : null}
-              {error && <p className="auth-error" role="alert">{error}</p>}
-              {notice && <p className="auth-notice" role="status">{notice}</p>}
+                {emailOpen ? (
+                  <div className="auth-mode-actions">
+                    {mode !== "signin" && (
+                      <button type="button" onClick={() => chooseMode("signin")} disabled={busy}>ورود</button>
+                    )}
+                    {mode !== "signup" && (
+                      <button type="button" onClick={() => chooseMode("signup")} disabled={busy}>ساخت حساب</button>
+                    )}
+                    {mode !== "reset" && (
+                      <button type="button" onClick={() => chooseMode("reset")} disabled={busy}>
+                        رمز را فراموش کرده‌ام
+                      </button>
+                    )}
+                  </div>
+                ) : null}
 
-              <div className="auth-mode-actions">
-                {mode !== "signin" && (
-                  <button type="button" onClick={() => chooseMode("signin")} disabled={busy}>ورود</button>
-                )}
-                {mode !== "signup" && (
-                  <button type="button" onClick={() => chooseMode("signup")} disabled={busy}>ساخت حساب</button>
-                )}
-                {mode !== "reset" && (
-                  <button type="button" onClick={() => chooseMode("reset")} disabled={busy}>
-                    رمز را فراموش کرده‌ام
+                {!user && canBeGuest() ? (
+                  <button
+                    type="button"
+                    className="auth-btn auth-btn-block auth-guest-btn"
+                    onClick={handleGuestSignIn}
+                    disabled={waiting}
+                  >
+                    ادامه به‌عنوان مهمان
                   </button>
-                )}
+                ) : null}
               </div>
-
-              {!user && canBeGuest() ? (
-                <button
-                  type="button"
-                  className="auth-btn auth-btn-block auth-guest-btn"
-                  onClick={handleGuestSignIn}
-                  disabled={waiting}
-                >
-                  ادامه به‌عنوان مهمان
-                </button>
-              ) : null}
             </div>
           </div>,
           document.body,

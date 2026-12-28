@@ -125,7 +125,7 @@ If you have a solution grid or answer list, mirror the `clues` shape under `answ
   - `id`: use a stable unique ID. For files under `puzzles/`, default to the filename slug or next available numeric filename such as `2`, `3`, `4`.
   - `title`: use the published puzzle title/number for example `جدول ۷۲۱۷`.
   - `newspaper`: use the newspaper or publication name such as `جام جم` or `جوان`.
-  - `difficulty`: include it when the source or user provides one; for example `عادی` or `ویژه`. Otherwise, leave it empty instead of guessing.
+  - `difficulty`: include it when the source or user provides one; one of `ساده`, `عادی` or `ویژه` (puzzles from `قدس` are `ساده`). Otherwise, leave it empty instead of guessing.
   - `author`: include the constructor/designer line such as `بیژن گورانی` when available.
   - `publishedAt`: include the current day's date in `YYYY-MM-DD` format.
   - `size`: always populate from the grid dimensions.

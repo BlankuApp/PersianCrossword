@@ -56,7 +56,6 @@ export interface CommunitySummary {
   readonly weekStart: number;
   readonly week: readonly PublicPlayer[];
   readonly all: readonly PublicPlayer[];
-  readonly popular: readonly { readonly id: string; readonly players: number }[]; // this week
   readonly hardest: { readonly id: string; readonly players: number; readonly solved: number } | null;
   readonly newcomers: readonly PublicName[];
 }
@@ -70,8 +69,6 @@ const FIRST_SATURDAY_MS = 2 * DAY_MS;
 
 const DONE_BONUS = 50;
 const LIST_SIZE = 20;
-const MAX_POPULAR = 5;
-const MIN_POPULAR_PLAYERS = 3;
 const MIN_HARDEST_PLAYERS = 10;
 const MAX_NEWCOMERS = 8;
 const MAX_SOLVER_NAMES = 10;
@@ -226,7 +223,6 @@ export function buildCommunity(
       id,
       players: marks.length,
       solved: marks.filter(([, best]) => best === 100).length,
-      thisWeek: marks.filter(([start, best]) => best > start).length,
     };
   });
   const byHardest = puzzles
@@ -257,11 +253,6 @@ export function buildCommunity(
       weekStart: week,
       week: weekly.rows,
       all: allTime.rows,
-      popular: puzzles
-        .filter((p) => p.thisWeek >= MIN_POPULAR_PLAYERS)
-        .sort((a, b) => b.thisWeek - a.thisWeek)
-        .slice(0, MAX_POPULAR)
-        .map(({ id, thisWeek }) => ({ id, players: thisWeek })),
       hardest: hardest ? { id: hardest.id, players: hardest.players, solved: hardest.solved } : null,
       newcomers: newcomers.map(({ name, emoji }) => ({ name, emoji })),
     },
