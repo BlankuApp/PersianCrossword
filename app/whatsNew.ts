@@ -36,7 +36,7 @@ export function markWhatsNewSeen(): string {
 // Newest first.
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
-    date: "2026-12-27",
+    date: "2026-12-28",
     title: "راهنمای تمرینی",
     body:
       "راهنمای برنامه از نو ساخته شد: با حل یک جدول کوچک، قدم‌به‌قدم نوشتن حرف، پاک کردن اشتباه و استفاده از لامپ را تمرین کنید. " +
