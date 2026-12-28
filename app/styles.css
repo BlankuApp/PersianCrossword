@@ -2512,6 +2512,23 @@ button.tray-tile:disabled::after {
   margin-top: 2rem;
 }
 
+.install-dialog ol {
+  list-style: persian;
+  margin: 0;
+  padding-inline-start: 1.4em;
+  line-height: 2;
+}
+
+.install-dialog li svg {
+  vertical-align: middle;
+}
+
+.install-dialog-note {
+  margin: 12px 0 16px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
 .app-promo-footer + .home-footer {
   margin-top: 0.5rem;
 }

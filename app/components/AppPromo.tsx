@@ -8,6 +8,7 @@ import {
   shareApp,
   type ShareResult,
 } from "../appPromo";
+import { InstallAppButton } from "./InstallAppButton";
 
 function GooglePlayIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -91,18 +92,20 @@ export function AppPromoCard() {
       </div>
       <div className="app-promo-actions">
         <PlayStoreBadge />
+        <InstallAppButton />
         <ShareAppButton />
       </div>
     </section>
   );
 }
 
-/** Footer copy of the badge and share button, so they stay reachable after the card is closed. */
+/** Footer copy of the badge, install and share buttons, so they stay reachable after the card is closed. */
 export function AppPromoFooter() {
   if (!isWebApp()) return null;
   return (
     <div className="app-promo-footer">
       <PlayStoreBadge />
+      <InstallAppButton />
       <ShareAppButton />
     </div>
   );
