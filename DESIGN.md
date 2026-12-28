@@ -140,9 +140,10 @@ do not compete with the brand red.
   in progress = `--warning` on `--warning-soft`; new = `--brand` on `--brand-soft`.
 - **Puzzle list:** a solved row has a light pink background `#FDF5F6` (hover `--brand-soft`).
   Difficulty "ویژه" (special) = `--brand` on `--brand-soft` with `--brand-border`;
-  "عادی" (normal) = `--down` on `#F6F0F1` with `--line-strong`.
-- **No green in the player UI** except correct letters. Green and blue stay only in admin
-  tools and in the clue-icon colors. "What's new" (چه خبر؟) highlights use `--brand` too.
+  "عادی" (normal) = `--success` on `--success-soft`; "ساده" (easy) = `--easy` (blue) on
+  `--easy-soft` with `--easy-border`. Icons, easiest first: chess pawn, knight, queen.
+- **No green in the player UI** except correct letters and the "عادی" level. Otherwise green and
+  blue stay only in admin tools, the clue-icon colors and the "ساده" level. "What's new" (چه خبر؟) highlights use `--brand` too.
 - **Focus:** always visible: 2px `--focus-ring` outline with 2px offset.
 
 ## Icon and brand assets

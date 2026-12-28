@@ -38,6 +38,9 @@
   --down: #4a3236;
   --success: #256b42;
   --success-soft: #e6f2ea;
+  --easy: #1f5f8b;
+  --easy-soft: #e8f1f8;
+  --easy-border: #b3cfe3;
   --danger: #a3360b;
   --danger-soft: #fdede6;
 
@@ -2928,6 +2931,12 @@ button.tray-tile:disabled::after {
   transition: border-color 0.1s, box-shadow 0.1s;
 }
 
+.level-btn-easy {
+  border-color: var(--easy-border);
+  background: var(--easy-soft);
+  color: var(--easy);
+}
+
 .level-btn-special {
   border-color: var(--brand-border);
   background: var(--brand-soft);
@@ -2966,6 +2975,12 @@ button.tray-tile:disabled::after {
   color: #fff;
 }
 
+.level-btn-easy.is-done {
+  border-color: var(--easy);
+  background: var(--easy);
+  color: #fff;
+}
+
 .level-btn-special.is-done {
   border-color: var(--brand);
   background: var(--brand);
@@ -2991,6 +3006,12 @@ button.tray-tile:disabled::after {
 
 .difficulty-badge-icon {
   flex: 0 0 auto;
+}
+
+.difficulty-badge-easy {
+  border-color: var(--easy-border);
+  background: var(--easy-soft);
+  color: var(--easy);
 }
 
 .difficulty-badge-normal {

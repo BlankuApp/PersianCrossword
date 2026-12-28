@@ -16,7 +16,7 @@ export type MetaTextFields = Pick<PuzzleMetaForm, "title" | "newspaper" | "diffi
 
 export const ID_INVALID = "شناسهٔ کوتاه و بدون نقطه، / یا نویسه‌های ویژهٔ نام فایل وارد کنید.";
 export const ID_TAKEN = "این شناسه قبلاً استفاده شده است.";
-const DIFFICULTIES = ["عادی", "ویژه"];
+const DIFFICULTIES = ["ساده", "عادی", "ویژه"];
 
 // meta isn't validated on import: a number (e.g. "author": 12) must still reach the form as text.
 const text = (value: unknown): string => (value === undefined || value === null ? "" : String(value));

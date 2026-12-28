@@ -1,18 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
+  ChessKnight,
+  ChessPawn,
+  ChessQueen,
   ChevronLeft,
   ChevronRight,
   Circle,
   CircleCheck,
-  Flame,
   HelpCircle,
   LayoutList,
   Newspaper,
   PencilLine,
   Search,
   SlidersHorizontal,
-  Sprout,
   type LucideIcon,
 } from "lucide-react";
 import { usePuzzleLibrary, type PuzzleSummary, type PuzzleSyncState } from "../puzzleLibrary";
@@ -30,19 +31,22 @@ import logoUrl from "../../assets/favicon.svg";
 import {
   DEFAULT_LIST_QUERY,
   compareIds,
+  difficultyLevel,
   filterAndSortPuzzles,
   groupByIssue,
-  isSpecialDifficulty,
   listQueryToParams,
   pageItems,
   parseListQuery,
   puzzleStatus,
+  type DifficultyLevel,
   type ListQuery,
   type SortKey,
   type StatusFilter,
 } from "../puzzleListQuery";
 
 const ITEMS_PER_PAGE = 25;
+
+const LEVEL_ICONS: Record<DifficultyLevel, LucideIcon> = { easy: ChessPawn, normal: ChessKnight, special: ChessQueen };
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
@@ -152,12 +156,12 @@ export function DifficultyBadge({ difficulty }: { difficulty: string | undefined
 
   if (!label) return <span>—</span>;
 
-  const isSpecial = isSpecialDifficulty(label);
-  const Icon = isSpecial ? Flame : Sprout;
+  const level = difficultyLevel(label);
+  const Icon = LEVEL_ICONS[level];
 
   return (
     <span
-      className={`difficulty-badge ${isSpecial ? "difficulty-badge-special" : "difficulty-badge-normal"}`}
+      className={`difficulty-badge difficulty-badge-${level}`}
       title={`سطح ${label}`}
     >
       <Icon className="difficulty-badge-icon" size={16} strokeWidth={2.2} aria-hidden="true" />
@@ -640,15 +644,15 @@ function LevelButton({
 }) {
   const pct = progress?.percent ?? 0;
   const done = progress?.status === "done";
-  const special = isSpecialDifficulty(puzzle.difficulty);
-  const Icon = special ? Flame : Sprout;
+  const level = difficultyLevel(puzzle.difficulty);
+  const Icon = LEVEL_ICONS[level];
   const label = puzzle.difficulty?.trim() || "جدول";
   const state = puzzle.error ? "خطا در داده" : done ? "تکمیل شده" : pct > 0 ? `${fa(pct)}٪` : "شروع نشده";
 
   return (
     <button
       type="button"
-      className={`level-btn ${special ? "level-btn-special" : "level-btn-normal"}${done ? " is-done" : ""}${puzzle.error ? " is-error" : ""}`}
+      className={`level-btn level-btn-${level}${done ? " is-done" : ""}${puzzle.error ? " is-error" : ""}`}
       onClick={() => openPuzzle(puzzle.id)}
       title={puzzle.error ?? `شناسه ${puzzle.id}`}
       aria-label={`باز کردن ${puzzle.title}، ${label}، ${state}`}

@@ -43,10 +43,17 @@ export function listQueryToParams(query: ListQuery): URLSearchParams {
   return params;
 }
 
-export function isSpecialDifficulty(difficulty: string | undefined): boolean {
-  const label = difficulty?.trim() ?? "";
-  return label === "ویژه" || label.toLowerCase() === "special";
+// Easiest first. Any label other than the easy and special ones looks like a normal puzzle.
+const LEVELS = ["easy", "normal", "special"] as const;
+export type DifficultyLevel = (typeof LEVELS)[number];
+
+export function difficultyLevel(difficulty: string | undefined): DifficultyLevel {
+  const label = difficulty?.trim().toLowerCase();
+  if (label === "ساده" || label === "easy") return "easy";
+  return label === "ویژه" || label === "special" ? "special" : "normal";
 }
+
+export const levelRank = (difficulty: string | undefined): number => LEVELS.indexOf(difficultyLevel(difficulty));
 
 export function puzzleStatus(progress: ProgressInfo | undefined): Exclude<StatusFilter, ""> {
   return progress?.status ?? "new";
@@ -84,7 +91,7 @@ export function filterAndSortPuzzles(
 }
 
 // One home-list row per newspaper issue: puzzles sharing a title and newspaper (normally a
-// normal + special pair), normal first. Issues keep the order their first puzzle has in `sorted`.
+// normal + special pair), easiest first. Issues keep the order their first puzzle has in `sorted`.
 export function groupByIssue(sorted: readonly PuzzleSummary[]): PuzzleSummary[][] {
   const issues = new Map<string, PuzzleSummary[]>();
   for (const p of sorted) {
@@ -93,8 +100,7 @@ export function groupByIssue(sorted: readonly PuzzleSummary[]): PuzzleSummary[][
     if (issue) issue.push(p);
     else issues.set(key, [p]);
   }
-  const special = (p: PuzzleSummary) => Number(isSpecialDifficulty(p.difficulty));
-  return [...issues.values()].map((issue) => issue.sort((a, b) => special(a) - special(b) || compareIds(a, b)));
+  return [...issues.values()].map((issue) => issue.sort((a, b) => levelRank(a.difficulty) - levelRank(b.difficulty) || compareIds(a, b)));
 }
 
 // Page buttons to show: first, last and the current page's neighbours; null marks a "…" gap.

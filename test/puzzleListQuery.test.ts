@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_QUERY,
+  difficultyLevel,
   filterAndSortPuzzles,
   groupByIssue,
   listQueryToParams,
@@ -46,13 +47,18 @@ describe("puzzle list query", () => {
     expect(ids({ paper: "جام جم" })).toEqual(["11"]);
   });
 
-  it("groups an issue's levels into one row, normal first", () => {
+  it("reads the level from the label, treating unknown labels as normal", () => {
+    expect(["ساده", " Easy ", "عادی", "سخت", undefined, "ویژه", "special"].map(difficultyLevel)).toEqual(
+      ["easy", "easy", "normal", "normal", "normal", "special", "special"]);
+  });
+
+  it("groups an issue's levels into one row, easiest first", () => {
     const sorted = filterAndSortPuzzles(
-      [...puzzles, puzzle("12", "جدول 8036", "عادی")], // ASCII digits: still the same issue as "10"
+      [...puzzles, puzzle("13", "جدول ۸۰۳۶", "ساده"), puzzle("12", "جدول 8036", "عادی")], // ASCII digits: still the same issue as "10"
       progress,
       DEFAULT_LIST_QUERY,
     );
-    expect(groupByIssue(sorted).map((issue) => issue.map((p) => p.id))).toEqual([["12", "10"], ["11"], ["9"]]);
+    expect(groupByIssue(sorted).map((issue) => issue.map((p) => p.id))).toEqual([["13", "12", "10"], ["11"], ["9"]]);
   });
 
   it("collapses page buttons around the current page", () => {
