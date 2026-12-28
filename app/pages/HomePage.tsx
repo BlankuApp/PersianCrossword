@@ -13,7 +13,6 @@ import {
   Newspaper,
   PencilLine,
   Search,
-  SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
 import { usePuzzleLibrary, type PuzzleSummary, type PuzzleSyncState } from "../puzzleLibrary";
@@ -39,6 +38,7 @@ import {
   parseListQuery,
   puzzleStatus,
   type DifficultyLevel,
+  type LevelFilter,
   type ListQuery,
   type SortKey,
   type StatusFilter,
@@ -190,7 +190,7 @@ function ChipGroup<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly (readonly [T, string, LucideIcon])[];
+  options: readonly (readonly [value: T, label: string, icon: LucideIcon, count?: number])[];
   onChange: (value: T) => void;
 }) {
   // A single highlight "pill" slides under the active chip instead of each chip painting its own.
@@ -207,27 +207,30 @@ function ChipGroup<T extends string>({
     const observer = new ResizeObserver(measure);
     observer.observe(group);
     return () => observer.disconnect();
-  }, [value]);
+  }, [value, options]);
 
   return (
     <div ref={groupRef} className="chip-group" role="group" aria-label={label}>
       {pill && (
         <span
           className="chip-pill"
+          data-value={value}
           aria-hidden="true"
           style={{ width: pill.width, transform: `translateX(${pill.x}px)` }}
         />
       )}
-      {options.map(([optionValue, optionLabel, Icon]) => (
+      {options.map(([optionValue, optionLabel, Icon, count]) => (
         <button
           key={optionValue}
           type="button"
           className="chip"
+          data-value={optionValue}
           aria-pressed={value === optionValue}
           onClick={() => onChange(optionValue)}
         >
           <Icon size={15} strokeWidth={2.2} aria-hidden="true" />
           {optionLabel}
+          {count !== undefined && <span className="chip-count">{fa(count)}</span>}
         </button>
       ))}
     </div>
@@ -242,6 +245,7 @@ const STATUS_OPTIONS = [
 ] as const satisfies readonly (readonly [StatusFilter, string, LucideIcon])[];
 
 const SORT_OPTIONS = [
+  ["suggested", "پیشنهادی"],
   ["new", "جدیدترین"],
   ["old", "قدیمی‌ترین"],
   ["progress", "بیشترین پیشرفت"],
@@ -319,6 +323,17 @@ export function HomePage() {
     () => filterAndSortPuzzles(puzzles, progressMap, query),
     [puzzles, progressMap, query],
   );
+  // Counted under the current search and filters, so the tabs show which levels hold the matches.
+  const levelOptions = useMemo(() => {
+    const matches = filterAndSortPuzzles(puzzles, progressMap, { ...query, level: "" });
+    const count = (level: DifficultyLevel) => matches.filter((p) => difficultyLevel(p.difficulty) === level).length;
+    return [
+      ["", "همه", LayoutList, matches.length],
+      ["easy", "ساده", LEVEL_ICONS.easy, count("easy")],
+      ["normal", "عادی", LEVEL_ICONS.normal, count("normal")],
+      ["special", "ویژه", LEVEL_ICONS.special, count("special")],
+    ] as const satisfies readonly (readonly [LevelFilter, string, LucideIcon, number])[];
+  }, [puzzles, progressMap, query]);
   const issues = useMemo(() => groupByIssue(filtered), [filtered]);
 
   // Unfinished puzzles, most recently played (on any device) first.
@@ -336,8 +351,9 @@ export function HomePage() {
   const pageCount = Math.max(1, Math.ceil(issues.length / ITEMS_PER_PAGE));
   const page = Math.min(query.page, pageCount);
   const paginated = issues.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
-  // Shown on the closed filter button, so a hidden filter or sort is never a surprise.
-  const activeFilters = Number(Boolean(query.status)) + Number(Boolean(query.paper)) + Number(query.sort !== "new");
+  // Shown on the closed filter button, so a hidden search, filter or sort is never a surprise.
+  const activeFilters =
+    Number(Boolean(query.q.trim())) + Number(Boolean(query.status)) + Number(Boolean(query.paper)) + Number(query.sort !== DEFAULT_LIST_QUERY.sort);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Any filter change starts again from page 1.
@@ -414,30 +430,24 @@ export function HomePage() {
         <>
           <div className="list-controls" ref={listTopRef}>
             <div className="list-filters">
-              <label className="list-search">
-                <Search size={18} strokeWidth={2.2} aria-hidden="true" />
-                <input
-                  type="search"
-                  placeholder="شماره یا عنوان جدول"
-                  aria-label="جستجوی جدول"
-                  value={query.q}
-                  onChange={(e) => updateFilters({ q: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") e.currentTarget.blur();
-                  }}
-                />
-              </label>
+              <ChipGroup
+                label="سطح"
+                value={query.level}
+                options={levelOptions}
+                onChange={(level) => updateFilters({ level })}
+              />
               <button
                 type="button"
                 className="filter-toggle"
+                aria-label={`جستجو و فیلتر${activeFilters > 0 ? `، ${fa(activeFilters)} مورد فعال` : ""}`}
                 aria-expanded={filtersOpen}
                 aria-controls="list-filter-panel"
                 onClick={() => setFiltersOpen((open) => !open)}
               >
-                <SlidersHorizontal size={16} strokeWidth={2.2} aria-hidden="true" />
-                فیلتر و ترتیب
+                <Search size={17} strokeWidth={2.2} aria-hidden="true" />
+                <span className="filter-toggle-label">جستجو و فیلتر</span>
                 {activeFilters > 0 && (
-                  <span className="filter-toggle-badge" aria-label={`${fa(activeFilters)} مورد فعال`}>
+                  <span className="filter-toggle-badge">
                     {fa(activeFilters)}
                   </span>
                 )}
@@ -446,6 +456,19 @@ export function HomePage() {
 
             {filtersOpen && (
               <div className="filter-panel" id="list-filter-panel">
+                <label className="list-search">
+                  <Search size={18} strokeWidth={2.2} aria-hidden="true" />
+                  <input
+                    type="search"
+                    placeholder="شماره، عنوان یا روزنامه"
+                    aria-label="جستجوی جدول"
+                    value={query.q}
+                    onChange={(e) => updateFilters({ q: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") e.currentTarget.blur();
+                    }}
+                  />
+                </label>
                 <ChipGroup
                   label="وضعیت"
                   value={query.status}
@@ -483,12 +506,12 @@ export function HomePage() {
                     ))}
                   </select>
                 </label>
-                {/* Resets what the button's badge counts; the search box has its own clear. */}
+                {/* Resets what the button's badge counts; the level tab stays. */}
                 {activeFilters > 0 && (
                   <button
                     type="button"
                     className="list-clear"
-                    onClick={() => setQuery({ ...DEFAULT_LIST_QUERY, q: query.q })}
+                    onClick={() => setQuery({ ...DEFAULT_LIST_QUERY, level: query.level })}
                   >
                     پاک کردن
                   </button>
@@ -607,6 +630,8 @@ function IssueRow({
 }) {
   const [first] = issue;
   if (!first) return null;
+  // The newest level's day: that is what puts the row in its place in the list.
+  const publishedAt = issue.reduce((latest, p) => (p.publishedAt > latest ? p.publishedAt : latest), "");
   const allDone = issue.every((p) => progressMap[p.id]?.status === "done");
 
   return (
@@ -615,7 +640,7 @@ function IssueRow({
         <span className="puzzle-title">{first.title}</span>
       </td>
       <td className="td-newspaper">{first.newspaper || "—"}</td>
-      <td className="td-date">{formatDate(first.publishedAt)}</td>
+      <td className="td-date">{formatDate(publishedAt)}</td>
       <td className="td-levels">
         <div className="level-buttons">
           {issue.map((puzzle) => (
