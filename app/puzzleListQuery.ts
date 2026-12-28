@@ -75,25 +75,24 @@ export function compareIds(a: PuzzleSummary, b: PuzzleSummary): number {
 
 type ProgressMap = Readonly<Record<string, ProgressInfo & { readonly playedAt?: number }>>;
 
-// Takes turns between the puzzles being solved (last played first) and each level's newest ones, so a
-// batch of one level can't fill the first pages. Solved puzzles go last.
-function mixLevels(newestFirst: readonly PuzzleSummary[], progressMap: ProgressMap): PuzzleSummary[] {
-  const groups: Record<DifficultyLevel | "progress" | "done", PuzzleSummary[]> = {
-    progress: [], easy: [], normal: [], special: [], done: [],
-  };
-  for (const p of newestFirst) {
-    const status = puzzleStatus(progressMap[p.id]);
-    groups[status === "new" ? difficultyLevel(p.difficulty) : status].push(p);
-  }
-  const playedAt = (p: PuzzleSummary) => progressMap[p.id]?.playedAt ?? 0;
-  groups.progress.sort((a, b) => playedAt(b) - playedAt(a));
-
-  const turns = [groups.progress, groups.easy, groups.normal, groups.special];
+// The first of each group, then the second of each, and so on.
+function takeTurns(groups: readonly (readonly PuzzleSummary[])[]): PuzzleSummary[] {
   const mixed: PuzzleSummary[] = [];
-  for (let i = 0; turns.some((group) => i < group.length); i++) {
-    for (const group of turns) mixed.push(...group.slice(i, i + 1));
+  for (let i = 0; groups.some((group) => i < group.length); i++) {
+    for (const group of groups) mixed.push(...group.slice(i, i + 1));
   }
-  return [...mixed, ...groups.done];
+  return mixed;
+}
+
+// Takes turns between the puzzles being solved (last played first) and each level's newest ones, so a
+// batch of one level can't fill the first pages. Solved puzzles go last, their levels in turn too.
+function mixLevels(newestFirst: readonly PuzzleSummary[], progressMap: ProgressMap): PuzzleSummary[] {
+  const withStatus = (status: StatusFilter) => newestFirst.filter((p) => puzzleStatus(progressMap[p.id]) === status);
+  const byLevel = (list: readonly PuzzleSummary[]) =>
+    LEVELS.map((level) => list.filter((p) => difficultyLevel(p.difficulty) === level));
+  const playedAt = (p: PuzzleSummary) => progressMap[p.id]?.playedAt ?? 0;
+  const started = withStatus("progress").sort((a, b) => playedAt(b) - playedAt(a));
+  return [...takeTurns([started, ...byLevel(withStatus("new"))]), ...takeTurns(byLevel(withStatus("done")))];
 }
 
 export function filterAndSortPuzzles(

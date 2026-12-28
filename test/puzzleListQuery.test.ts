@@ -75,6 +75,11 @@ describe("puzzle list query", () => {
     } as const;
     expect(filterAndSortPuzzles(many, played, DEFAULT_LIST_QUERY).map((p) => p.id)).toEqual(
       ["8", "6", "3", "2", "7", "5", "1", "4", "9"]);
+
+    // A player who solved everything still gets the levels in turn, not one level's latest batch.
+    const allDone = Object.fromEntries(many.map((p) => [p.id, { status: "done", percent: 100 }] as const));
+    expect(filterAndSortPuzzles(many, allDone, DEFAULT_LIST_QUERY).map((p) => p.id)).toEqual(
+      ["9", "8", "2", "7", "3", "1", "6", "5", "4"]);
   });
 
   it("reads the level from the label, treating unknown labels as normal", () => {
