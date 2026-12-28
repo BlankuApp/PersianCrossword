@@ -129,6 +129,8 @@ do not compete with the brand red.
   (`--brand-soft` background, `--brand-border` border, `--brand` icon).
 - **Account button (home):** one white pill with the player's emoji and a chevron; players without a
   real account also see «مهمان». It never shows the player's name (up to 30 letters); the menu does.
+- **Sign-in dialog:** `--brand` header with a faint white pomegranate, then a short benefits list. Google is the primary
+  button until the email form is opened; the form then replaces the list and its submit button becomes the primary one.
 - **Primary button:** `--brand` background, `--on-brand` text; hover `--brand-strong`.
 - **Secondary button:** `--surface` background, `--control-border` border, `--ink` text;
   hover `--brand-soft`.

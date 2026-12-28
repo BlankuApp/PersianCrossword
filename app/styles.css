@@ -2574,10 +2574,6 @@ button.tray-tile:disabled::after {
   justify-content: center;
 }
 
-.auth-google-btn {
-  min-height: 42px;
-}
-
 .auth-divider {
   display: flex;
   align-items: center;
@@ -2654,8 +2650,118 @@ button.tray-tile:disabled::after {
   cursor: pointer;
 }
 
-.auth-guest-btn {
-  margin-top: 16px;
+/* Sign-in dialog: red pomegranate header over a quiet body. */
+.auth-login {
+  padding: 0;
+}
+
+.auth-login-head {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 20px 24px;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.auth-login-art {
+  position: absolute;
+  top: -8px;
+  left: -30px;
+  height: 200px;
+  opacity: 0.16;
+}
+
+.auth-login-head h2,
+.auth-login-head p {
+  position: relative;
+  margin: 0;
+  color: inherit;
+  text-align: right;
+}
+
+.auth-login-head h2 {
+  padding-left: 40px; /* clear of the close button */
+  font-size: 1.5rem;
+}
+
+.auth-login-head p {
+  max-width: 260px;
+  margin-top: 4px;
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+.auth-login .auth-modal-close {
+  z-index: 1;
+  top: 6px;
+  left: 6px;
+  width: 44px;
+  height: 44px;
+  color: var(--on-brand);
+}
+
+.auth-login .auth-modal-close:focus-visible {
+  outline: 2px solid var(--on-brand);
+  outline-offset: -6px;
+}
+
+.auth-login-body {
+  padding: 20px;
+}
+
+.auth-login-benefits {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  color: var(--down);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.auth-login-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-login-benefits svg {
+  flex: none;
+  color: var(--brand);
+}
+
+.auth-login .auth-btn-block {
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 6px 12px;
+  font-size: 0.95rem;
+}
+
+.auth-login .auth-form input {
+  min-height: 48px;
+}
+
+.auth-google-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.auth-login .auth-mode-actions button {
+  min-height: 44px;
+  padding: 2px 6px;
+  font-size: 0.9rem;
+}
+
+.auth-login .auth-guest-btn {
+  border-color: transparent;
+  color: var(--brand);
 }
 
 .auth-btn:disabled,

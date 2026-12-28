@@ -108,6 +108,9 @@ Progress sync (`app/cloudProgress.ts`):
   can skip those leftovers. The Google name/email is never copied into it.
 - Account deletion (`functions/src/account.ts`, "حذف حساب" in the account menu): anything new stored per user must also be
   removed there and listed in `public/delete-account.html`, the page Google Play's Data safety form links to.
+- Google sign-in in an iPhone home-screen web app (`app/googleRedirect.ts`): no popup there, so the page goes to Google
+  and returns with an ID token. `https://blankuapp.github.io/PersianCrossword/` must stay an authorized redirect URI of
+  the Firebase web OAuth client (Google Cloud Console → Credentials).
 - Guest accounts are made in the background once a puzzle has letters, only through `app/guestSession.ts`: signing in
   as a guest over a real account's leftover letters makes `claimDevice` wipe them.
 
