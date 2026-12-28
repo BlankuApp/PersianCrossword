@@ -36,6 +36,14 @@ export function markWhatsNewSeen(): string {
 // Newest first.
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    date: "2026-12-29",
+    title: "نصب روی رایانه و آیفون",
+    body:
+      "حالا می‌توانید جدول انار را مثل یک برنامه روی رایانه (با کروم یا اج)، آیفون و آیپد نصب کنید: پایین صفحهٔ اول روی «نصب برنامه» بزنید. " +
+      "جدول‌هایی که قبلاً دریافت شده‌اند، بدون اینترنت هم باز می‌شوند.",
+    webOnly: true,
+  },
+  {
     date: "2026-12-28",
     title: "راهنمای تمرینی",
     body:

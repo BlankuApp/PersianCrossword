@@ -157,6 +157,17 @@ against fixed values — changing it would make every published puzzle look chan
 Merges to `main` auto-deploy to GitHub Pages via `.github/workflows/`.
 Build output uploaded: `app-dist/`.
 
+## Install and offline (web)
+
+- Install: `public/manifest.webmanifest` + `app/install.ts`. The "نصب برنامه" button shows where the browser can ask
+  (Chrome/Edge on computers); iPhone/iPad get the steps in a dialog; Android gets only the Play badge.
+- Offline: `npm run build` ends with `scripts/buildServiceWorker.ts`, which writes `app-dist/sw.js` from
+  `scripts/serviceWorker.js` plus the built page and file list. The page comes from the network first (saved copy
+  when offline or after 4 s); hashed files come from the cache. Admin and old-browser files are not saved.
+  Registered only in web builds, never in `npm run dev` or the Android app.
+- To switch offline off, publish an `sw.js` that deletes the `persian-crossword-app-*` caches and unregisters
+  itself. Just removing the file leaves the old worker running on players' devices.
+
 ## Android (Capacitor)
 
 ```bash
