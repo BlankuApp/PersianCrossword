@@ -69,6 +69,14 @@ describe("GardenPage", () => {
     expect(leaders()).toHaveTextContent("هر ۱٪ حروف درست ۱ امتیاز، کامل‌کردن جدول ۵۰ امتیاز دیگر، و جدول ویژه دو برابر.");
   });
 
+  it("scrolls to the top and closes again where scrollTo returns a promise (new Chrome)", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation((() => Promise.resolve()) as unknown as typeof window.scrollTo);
+    const { unmount } = render(<GardenPage />);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(unmount).not.toThrow();
+    scrollTo.mockRestore();
+  });
+
   it("describes the hardest puzzle", () => {
     saveCommunity(community({ hardest: { id: "p1", players: 20, solved: 3 } }));
     const { unmount } = render(<GardenPage />);

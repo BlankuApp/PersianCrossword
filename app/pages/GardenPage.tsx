@@ -29,8 +29,10 @@ export function GardenPage() {
     if (!loading) void refreshCommunity(uid);
   }, [uid, loading]);
 
-  // Opened from halfway down the home page.
-  useLayoutEffect(() => window.scrollTo(0, 0), []);
+  // Opened from halfway down the home page. The braces matter: new Chrome returns a promise, which React would call as a clean-up.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const now = Date.now();
   const summary = community?.summary;
