@@ -35,10 +35,19 @@ export interface CommunityState {
   readonly standings: Readonly<Record<string, Standing>>; // as last written, to write only changes
 }
 
-export interface PublicPlayer {
+export interface PublicName {
   readonly name: string;
   readonly emoji: string;
+}
+
+export interface PublicPlayer extends PublicName {
   readonly points: number;
+}
+
+export interface PuzzleSolvers {
+  readonly players: number;
+  readonly solved: number;
+  readonly names: readonly PublicName[]; // latest solve first; hidden and unnamed players are only counted
 }
 
 export interface CommunitySummary {
@@ -48,7 +57,7 @@ export interface CommunitySummary {
   readonly week: readonly PublicPlayer[];
   readonly all: readonly PublicPlayer[];
   readonly hardest: { readonly id: string; readonly players: number; readonly solved: number } | null;
-  readonly newcomers: readonly { readonly name: string; readonly emoji: string }[];
+  readonly newcomers: readonly PublicName[];
 }
 
 const DAY_MS = 86_400_000;
@@ -62,6 +71,9 @@ const DONE_BONUS = 50;
 const LIST_SIZE = 20;
 const MIN_HARDEST_PLAYERS = 10;
 const MAX_NEWCOMERS = 8;
+const MAX_SOLVER_NAMES = 10;
+// Hundreds of puzzles share one document of at most 1 MiB; a real name stays far below this.
+const MAX_SOLVER_NAME_BYTES = 100;
 // A first-seen player with more puzzles than this is an old one whose letters just reached the
 // cloud; an upgraded device dates them all "now" (upgradeLocalProgress), so playedAt can't tell.
 const MAX_FIRST_PUZZLES = 3;
@@ -71,9 +83,10 @@ type MarkMap = Map<string, readonly [start: number, best: number]>;
 interface Player {
   readonly uid: string;
   readonly createdAt: number; // the earliest among the account and the guests merged into it
-  readonly profile: { readonly name: string; readonly emoji: string } | null; // null = stays out of public lists
+  readonly profile: PublicName | null; // null = stays out of public lists
   readonly marks: MarkMap;
   readonly played: readonly number[]; // playedAt of every started puzzle
+  readonly solvedAt: ReadonlyMap<string, number>;
 }
 
 interface Points {
@@ -98,12 +111,17 @@ function publicProfile(profile: unknown): Player["profile"] {
 }
 
 // Players write their own scoreboards, so nothing in one can be taken for granted.
-function startedPuzzles(board: PlayerInput["board"]): { id: string; percent: number; playedAt: number }[] {
+function startedPuzzles(board: PlayerInput["board"], now: number): { id: string; percent: number; playedAt: number; solvedAt: number }[] {
   return Object.entries(board ?? {}).flatMap(([id, entry]: [string, unknown]) => {
-    const status = field(entry, "status"), percent = field(entry, "percent"), playedAt = field(entry, "playedAt");
+    const status = field(entry, "status"), percent = field(entry, "percent"), playedAt = field(entry, "playedAt"), solvedAt = field(entry, "solvedAt");
     if (status !== "progress" && status !== "done") return [];
     const partial = typeof percent === "number" && percent > 0 ? Math.min(99, Math.floor(percent)) : 0;
-    return [{ id, percent: status === "done" ? 100 : partial, playedAt: typeof playedAt === "number" ? playedAt : 0 }];
+    return [{
+      id,
+      percent: status === "done" ? 100 : partial,
+      playedAt: typeof playedAt === "number" ? playedAt : 0,
+      solvedAt: typeof solvedAt === "number" && solvedAt <= now ? solvedAt : 0,
+    }];
   });
 }
 
@@ -121,7 +139,12 @@ export function buildCommunity(
   published: ReadonlyMap<string, boolean>, // puzzle id → is special
   state: CommunityState | null, // null = first run ever
   now: number,
-): { summary: CommunitySummary; state: CommunityState; changed: ReadonlyMap<string, Standing> } {
+): {
+  summary: CommunitySummary;
+  state: CommunityState;
+  changed: ReadonlyMap<string, Standing>;
+  solvers: Readonly<Record<string, PuzzleSolvers>>; // puzzle id → who played it
+} {
   const week = weekStart(now);
   // Play after the last run of the old week had no chance to count there, so it counts here.
   const countsFrom = Math.min(week, state?.ranAt ?? week);
@@ -139,7 +162,7 @@ export function buildCommunity(
     const marks = mergeMarks(earlier);
     if (state && state.weekStart !== week) for (const [id, [, best]] of marks) marks.set(id, [best, best]);
 
-    const started = startedPuzzles(input.board).filter(({ id }) => published.has(id) || marks.has(id));
+    const started = startedPuzzles(input.board, now).filter(({ id }) => published.has(id) || marks.has(id));
     // Old letters may reach the cloud any time: they count for all time, not for this week.
     const trusted = state !== null && (earlier.length > 0 || started.length <= MAX_FIRST_PUZZLES);
     for (const { id, percent, playedAt } of started) {
@@ -154,6 +177,7 @@ export function buildCommunity(
       profile: publicProfile(input.profile),
       marks,
       played: started.map(({ playedAt }) => playedAt),
+      solvedAt: new Map(started.map(({ id, solvedAt }) => [id, solvedAt])),
     };
   });
   const players = everyone.filter((p) => !mergedGuests.has(p.uid));
@@ -206,6 +230,15 @@ export function buildCommunity(
     .sort((a, b) => a.solved / a.players - b.solved / b.players || b.players - a.players);
   const hardest = byHardest[0];
 
+  const solvers = Object.fromEntries(puzzles.filter((p) => p.players > 0).map(({ id, players: count, solved }) => {
+    const names = players
+      .flatMap(({ profile, marks, solvedAt }) => (profile && Buffer.byteLength(profile.name) <= MAX_SOLVER_NAME_BYTES && marks.get(id)?.[1] === 100 ? [{ ...profile, at: solvedAt.get(id) ?? 0 }] : []))
+      .sort((a, b) => b.at - a.at)
+      .slice(0, MAX_SOLVER_NAMES)
+      .map(({ name, emoji }) => ({ name, emoji }));
+    return [id, { players: count, solved, names }];
+  }));
+
   const recent = now - WEEK_MS;
   const newcomers = players
     .flatMap(({ profile, createdAt, played }) =>
@@ -225,5 +258,6 @@ export function buildCommunity(
     },
     state: { schema: 1, weekStart: week, ranAt: now, players: saved, standings },
     changed,
+    solvers,
   };
 }

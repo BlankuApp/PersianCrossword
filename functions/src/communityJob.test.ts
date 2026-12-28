@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseState, publishedPuzzles, runCommunityUpdate, type CommunityIo } from "./communityJob.js";
-import type { CommunityState, CommunitySummary, PlayerInput, Standing } from "./community.js";
+import type { CommunityState, CommunitySummary, PlayerInput, PuzzleSolvers, Standing } from "./community.js";
 
 const now = Date.parse("2026-12-30T12:00:00Z");
 const player: PlayerInput = {
@@ -8,7 +8,7 @@ const player: PlayerInput = {
   board: { n1: { status: "done", percent: 100, playedAt: now } },
 };
 let calls: string[];
-let written: { standings?: ReadonlyMap<string, Standing>; summary?: CommunitySummary; state?: CommunityState };
+let written: { standings?: ReadonlyMap<string, Standing>; summary?: CommunitySummary; state?: CommunityState; solvers?: Readonly<Record<string, PuzzleSolvers>> };
 let io: CommunityIo;
 
 beforeEach(() => {
@@ -22,6 +22,7 @@ beforeEach(() => {
     writeStandings: (standings) => { written.standings = standings; return log("writeStandings", undefined); },
     writeSummary: (summary) => { written.summary = summary; return log("writeSummary", undefined); },
     writeState: (state) => { written.state = state; return log("writeState", undefined); },
+    writeSolvers: (solvers) => { written.solvers = solvers; return log("writeSolvers", undefined); },
   };
 });
 
@@ -31,17 +32,24 @@ describe("runCommunityUpdate", () => {
     expect(written.standings!.get("a")!.all).toEqual({ points: 150, rank: 1 });
     expect(written.summary).toMatchObject({ generatedAt: now, all: [{ name: "پنگوئن خوش‌تیپ", points: 150 }] });
     expect(written.state!.players).toEqual({ a: { n1: [100, 100] } });
+    expect(written.solvers).toEqual({ n1: { players: 1, solved: 1, names: [{ name: "پنگوئن خوش‌تیپ", emoji: "🐧" }] } });
   });
 
-  it("saves its own state last, so a half-finished run can repeat", async () => {
+  it("saves its own state after the points, so a half-finished run can repeat", async () => {
     await runCommunityUpdate(io, now);
-    expect(calls.slice(-3)).toEqual(["writeStandings", "writeSummary", "writeState"]);
+    expect(calls.slice(-4)).toEqual(["writeStandings", "writeSummary", "writeState", "writeSolvers"]);
   });
 
   it("writes nothing when the state can't be read", async () => {
     io.readState = () => Promise.reject(new Error("storage unavailable"));
     await expect(runCommunityUpdate(io, now)).rejects.toThrow("storage unavailable");
     expect(calls.some((c) => c.startsWith("write"))).toBe(false);
+  });
+
+  it("keeps everyone's points when the solvers can't be written", async () => {
+    io.writeSolvers = () => Promise.reject(new Error("too large"));
+    await expect(runCommunityUpdate(io, now)).rejects.toThrow("too large");
+    expect(written.state!.players).toEqual({ a: { n1: [100, 100] } });
   });
 
   it("keeps the old state when the summary fails", async () => {

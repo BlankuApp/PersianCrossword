@@ -51,7 +51,7 @@ const LEVEL_ICONS: Record<DifficultyLevel, LucideIcon> = { easy: ChessPawn, norm
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   if (!iso) return "—";
   try {
     return new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "short", day: "numeric" }).format(
