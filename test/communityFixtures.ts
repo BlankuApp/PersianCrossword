@@ -14,7 +14,7 @@ export function community(summary: Partial<CommunitySummary> = {}, standing: Par
     fetchedAt: Date.now(), uid: "me",
     summary: {
       schema: 1, generatedAt: Date.now() - 3_600_000, weekStart, week: people(4, 850), all: people(4, 9000),
-      popular: [], hardest: null, newcomers: [], ...summary,
+      hardest: null, newcomers: [], ...summary,
     },
     standing: standing && { weekStart, week: { points: 160, rank: 12 }, all: { points: 700, rank: 40 }, ...standing },
   };

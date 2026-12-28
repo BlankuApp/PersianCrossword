@@ -3156,10 +3156,6 @@ button.tray-tile:disabled::after {
 /* Player lists (home strip and Anar garden) */
 
 .community-strip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
   margin-bottom: 20px;
 }
 
@@ -3198,19 +3194,6 @@ button.tray-tile:disabled::after {
 
 .community-more:hover {
   text-decoration: underline;
-}
-
-.community-puzzle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: inherit;
-}
-
-.community-puzzle .auth-btn {
-  min-height: 44px;
-  margin-inline-start: auto;
-  text-decoration: none;
 }
 
 .leader-list {
@@ -3396,13 +3379,8 @@ button.tray-tile:disabled::after {
   gap: 4px 10px;
   min-height: 44px;
   padding: 6px;
-  border-top: 1px solid var(--line);
   color: inherit;
   text-decoration: none;
-}
-
-h2 + .garden-puzzle {
-  border-top: 0;
 }
 
 .garden-puzzle:hover {
@@ -3432,12 +3410,6 @@ h2 + .garden-puzzle {
   color: var(--muted);
   font-size: 0.85rem;
   text-align: center;
-}
-
-@media (max-width: 860px) {
-  .community-strip {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .list-controls {

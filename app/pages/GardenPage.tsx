@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useAuth } from "../AuthContext";
 import { refreshCommunity } from "../cloudCommunity";
-import { boardFor, useCommunity, weekIsCurrent, type Range } from "../community";
+import { boardFor, useCommunity, type Range } from "../community";
 import { Emoji } from "../components/Emoji";
 import { Leaderboard, usePlayerContext } from "../components/Leaderboard";
 import { useProfile } from "../profile";
-import { usePuzzleLibrary, type PuzzleSummary } from "../puzzleLibrary";
+import { usePuzzleLibrary } from "../puzzleLibrary";
 import { goHome, puzzleHash } from "../router";
 import { DifficultyBadge } from "./HomePage";
 
@@ -14,16 +14,6 @@ const LIST_SIZE = 20;
 const RANGES = [["week", "این هفته"], ["all", "همیشه"]] as const satisfies readonly (readonly [Range, string])[];
 const dateTime = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" });
 const fa = (n: number) => n.toLocaleString("fa-IR");
-
-function PuzzleLink({ puzzle, note }: { puzzle: PuzzleSummary; note: string }) {
-  return (
-    <a className="garden-puzzle" href={puzzleHash(puzzle.id)}>
-      <span className="puzzle-title">{puzzle.title}</span>
-      <DifficultyBadge difficulty={puzzle.difficulty} />
-      <span className="leader-points">{note}</span>
-    </a>
-  );
-}
 
 // "Anar garden": the public player lists and puzzle numbers in full.
 export function GardenPage() {
@@ -44,15 +34,8 @@ export function GardenPage() {
 
   const now = Date.now();
   const summary = community?.summary;
-  const find = (id: string) => puzzles.find((p) => p.id === id && !p.error);
-  const popular = summary && weekIsCurrent(summary, now)
-    ? summary.popular.flatMap(({ id, players }) => {
-      const puzzle = find(id);
-      return puzzle ? [{ puzzle, players }] : [];
-    })
-    : [];
   const hardest = summary?.hardest;
-  const hardestPuzzle = hardest ? find(hardest.id) : undefined;
+  const hardestPuzzle = hardest ? puzzles.find((p) => p.id === hardest.id && !p.error) : undefined;
   const newcomers = summary?.newcomers ?? [];
   const hasLeaders = summary !== undefined && (summary.week.length > 0 || summary.all.length > 0);
   const board = community && hasLeaders ? boardFor(community, range, LIST_SIZE, player, now) : null;
@@ -84,20 +67,16 @@ export function GardenPage() {
         </section>
       )}
 
-      {popular.length > 0 && (
-        <section className="community-card" aria-labelledby="garden-popular">
-          <h2 id="garden-popular">جدول‌های محبوب این هفته</h2>
-          {popular.map(({ puzzle, players }) => <PuzzleLink key={puzzle.id} puzzle={puzzle} note={`${fa(players)} نفر`} />)}
-        </section>
-      )}
-
       {hardest && hardestPuzzle && (
         <section className="community-card" aria-labelledby="garden-hardest">
           <h2 id="garden-hardest">سخت‌ترین جدول</h2>
-          <PuzzleLink
-            puzzle={hardestPuzzle}
-            note={`از ${fa(hardest.players)} نفر، ${hardest.solved ? `${fa(hardest.solved)} نفر حل کردند` : "هنوز کسی حل نکرده است"}`}
-          />
+          <a className="garden-puzzle" href={puzzleHash(hardestPuzzle.id)}>
+            <span className="puzzle-title">{hardestPuzzle.title}</span>
+            <DifficultyBadge difficulty={hardestPuzzle.difficulty} />
+            <span className="leader-points">
+              از {fa(hardest.players)} نفر، {hardest.solved ? `${fa(hardest.solved)} نفر حل کردند` : "هنوز کسی حل نکرده است"}
+            </span>
+          </a>
         </section>
       )}
 
@@ -112,7 +91,7 @@ export function GardenPage() {
         </section>
       )}
 
-      {!board && !popular.length && !hardestPuzzle && !newcomers.length && (
+      {!board && !hardestPuzzle && !newcomers.length && (
         <div className="empty-state"><p>هنوز آماری آماده نیست.</p></div>
       )}
       {summary && <p className="garden-updated">به‌روزشده: {dateTime.format(summary.generatedAt)}</p>}

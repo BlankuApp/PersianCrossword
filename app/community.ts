@@ -28,7 +28,7 @@ const isScore = (value: unknown): boolean =>
 
 export function parseSummary(value: unknown): CommunitySummary | null {
   return isObject(value) && value.schema === 1 && isNumber(value.generatedAt) && isNumber(value.weekStart)
-    && isListOf(value.week, isPlayer) && isListOf(value.all, isPlayer) && isListOf(value.popular, isPuzzle)
+    && isListOf(value.week, isPlayer) && isListOf(value.all, isPlayer)
     && (value.hardest === null || (isPuzzle(value.hardest) && isNumber((value.hardest as Record<string, unknown>).solved)))
     && isListOf(value.newcomers, isPerson)
     ? (value as unknown as CommunitySummary) : null;

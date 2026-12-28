@@ -69,20 +69,6 @@ describe("GardenPage", () => {
     expect(leaders()).toHaveTextContent("هر ۱٪ حروف درست ۱ امتیاز، کامل‌کردن جدول ۵۰ امتیاز دیگر، و جدول ویژه دو برابر.");
   });
 
-  it("links popular puzzles and skips ones this device doesn't have", () => {
-    saveCommunity(community({ popular: [{ id: "gone", players: 9 }, { id: "p1", players: 5 }, { id: "p2", players: 3 }] }));
-    render(<GardenPage />);
-    const links = within(region("جدول‌های محبوب این هفته")!).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#/puzzle/p1", "#/puzzle/p2"]);
-    expect(links[0]).toHaveTextContent(/ایران ۸۹۴۲.*۵ نفر/);
-  });
-
-  it("drops popular puzzles of a week that is over", () => {
-    saveCommunity(community({ weekStart: Date.now() - 8 * DAY, popular: [{ id: "p1", players: 5 }] }));
-    render(<GardenPage />);
-    expect(region("جدول‌های محبوب این هفته")).not.toBeInTheDocument();
-  });
-
   it("describes the hardest puzzle", () => {
     saveCommunity(community({ hardest: { id: "p1", players: 20, solved: 3 } }));
     const { unmount } = render(<GardenPage />);

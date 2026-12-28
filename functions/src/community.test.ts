@@ -72,7 +72,6 @@ describe("points", () => {
     const solved = { n1: done(saturday - 3_600_000) };
     const { summary, state } = run(["a", "b", "c"].map((uid) => player(uid, solved)), friday, saturday);
     expect(points(summary.week)).toEqual({ a: 150, b: 150, c: 150 });
-    expect(summary.popular).toEqual([{ id: "n1", players: 3 }]);
     expect(points(run([player("a", solved)], state, saturday + 3 * 3_600_000).summary.week)).toEqual({ a: 150 });
     // Letters from before that run are still old letters.
     expect(run([player("a", { n1: done(saturday - 4 * 3_600_000) })], friday, saturday).summary.week).toEqual([]);
@@ -111,7 +110,7 @@ describe("points", () => {
 
   it("ignores unpublished puzzles", () => {
     const { summary } = run(["a", "b", "c"].map((uid) => player(uid, { gone: done() })), known("a", "b", "c"));
-    expect(summary).toMatchObject({ week: [], all: [], popular: [] });
+    expect(summary).toMatchObject({ week: [], all: [] });
   });
 
   it("survives damaged data", () => {
@@ -155,9 +154,9 @@ describe("who is listed", () => {
     const { summary } = run([
       player("g", { n1: half() }, { anonymous: true }),
       player("a", { n1: half() }, { profile: profile("a", { mergedFrom: ["g"] }) }),
-      player("b", { n1: half() }),
-    ], known("g", "a", "b"));
-    expect(summary.popular).toEqual([]);
+      ...Array.from({ length: 9 }, (_, i) => player(`p${i}`, { n1: half() })),
+    ], null);
+    expect(summary.hardest).toEqual({ id: "n1", players: 10, solved: 0 });
   });
 
   it("doesn't drop a real account named in mergedFrom, or a player naming themselves", () => {
@@ -222,11 +221,11 @@ describe("who is listed", () => {
 describe("puzzle numbers", () => {
   it("still counts hidden players", () => {
     const players = [
-      player("a", { n1: half() }), player("b", { n1: half() }),
-      player("c", { n1: half(), n2: half() }, { profile: profile("c", { hidden: true }) }),
+      player("hidden", { n1: half() }, { profile: profile("hidden", { hidden: true }) }),
+      ...Array.from({ length: 9 }, (_, i) => player(`p${i}`, { n1: half() })),
     ];
-    expect(run(players, known("a", "b", "c")).summary.popular).toEqual([{ id: "n1", players: 3 }]);
-    expect(run(players.slice(1), known("b", "c")).summary.popular).toEqual([]);
+    expect(run(players, null).summary.hardest).toEqual({ id: "n1", players: 10, solved: 0 });
+    expect(run(players.slice(1), null).summary.hardest).toBeNull();
   });
 
   it("picks the hardest puzzle among those with ten players", () => {
