@@ -90,6 +90,14 @@ async function openDialog() {
   return user;
 }
 
+const EMAIL_TOGGLE = "ورود یا ساخت حساب با ایمیل";
+
+async function openEmailForm() {
+  const user = await openDialog();
+  await user.click(screen.getByRole("button", { name: EMAIL_TOGGLE }));
+  return user;
+}
+
 async function fillEmailForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("ایمیل"), "reader@example.com");
   await user.type(screen.getByLabelText("رمز عبور"), "secret12");
@@ -121,8 +129,19 @@ describe("AuthButton", () => {
   it("explains that signing in syncs progress across devices", async () => {
     await openDialog();
 
-    expect(screen.getByText(/وضعیت حل جدول‌های شما در فضای ابری ذخیره و همگام می‌شود/)).toBeInTheDocument();
-    expect(screen.getByText(/در هر دو دستگاه با یک حساب وارد شوید/)).toBeInTheDocument();
+    expect(screen.getByText(/ادامهٔ حل روی هر دستگاه/)).toBeInTheDocument();
+    expect(screen.getByText(/پیشرفت شما با تعویض گوشی گم نمی‌شود/)).toBeInTheDocument();
+  });
+
+  it("starts with short benefits and swaps them for the email form on request", async () => {
+    const user = await openDialog();
+    expect(screen.queryByLabelText("ایمیل")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: EMAIL_TOGGLE }));
+
+    expect(screen.getByLabelText("ایمیل")).toHaveFocus();
+    expect(screen.queryByText(/ادامهٔ حل روی هر دستگاه/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ورود با گوگل" })).toBeInTheDocument();
   });
 
   it("uses the Firebase popup flow for Google sign-in on the web", async () => {
@@ -148,7 +167,7 @@ describe("AuthButton", () => {
   });
 
   it("signs in with email and password", async () => {
-    const user = await openDialog();
+    const user = await openEmailForm();
     await fillEmailForm(user);
     await user.click(screen.getByRole("button", { name: "ورود با ایمیل" }));
 
@@ -161,7 +180,7 @@ describe("AuthButton", () => {
   });
 
   it("creates an email account", async () => {
-    const user = await openDialog();
+    const user = await openEmailForm();
     await user.click(screen.getByRole("button", { name: "ساخت حساب" }));
     await fillEmailForm(user);
     await user.click(screen.getByRole("button", { name: "ساخت حساب" }));
@@ -180,11 +199,12 @@ describe("AuthButton", () => {
     await user.click(screen.getByRole("button", { name: "ثبت‌نام و دریافت لینک" }));
 
     expect(screen.getByRole("heading", { name: "ساخت حساب" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: EMAIL_TOGGLE }));
     expect(screen.getByRole("button", { name: "ورود" })).toBeInTheDocument();
   });
 
   it("sends a password reset email and keeps the confirmation visible", async () => {
-    const user = await openDialog();
+    const user = await openEmailForm();
     await user.click(screen.getByRole("button", { name: "رمز را فراموش کرده‌ام" }));
     await user.type(screen.getByLabelText("ایمیل"), "reader@example.com");
     await user.click(screen.getByRole("button", { name: "ارسال پیوند بازنشانی" }));
@@ -208,7 +228,7 @@ describe("AuthButton", () => {
     let finish = () => {};
     firebaseMocks.signInAnonymously.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
     const attempt = ensureGuest();
-    await openDialog();
+    await openEmailForm();
     expect(screen.getByRole("button", { name: "ورود با گوگل" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "ورود با ایمیل" })).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("لطفاً صبر کنید…");
@@ -250,7 +270,7 @@ describe("AuthButton", () => {
 
   it("shows a localized authentication error without closing", async () => {
     firebaseMocks.signInWithEmail.mockRejectedValueOnce({ code: "auth/invalid-credential" });
-    const user = await openDialog();
+    const user = await openEmailForm();
     await fillEmailForm(user);
     await user.click(screen.getByRole("button", { name: "ورود با ایمیل" }));
 
@@ -314,6 +334,7 @@ describe("AuthButton", () => {
     const user = userEvent.setup();
     const { rerender } = render(<AuthButton />);
     await user.click(screen.getByRole("button", { name: "ورود" }));
+    await user.click(screen.getByRole("button", { name: EMAIL_TOGGLE }));
     await fillEmailForm(user);
     authState.user = { uid: "g1", isAnonymous: true, displayName: null, email: null, providerData: [] };
     rerender(<AuthButton />);
@@ -346,6 +367,7 @@ describe("AuthButton", () => {
     const user = userEvent.setup();
     const { rerender } = render(<AuthButton />);
     await user.click(screen.getByRole("button", { name: "ورود" }));
+    await user.click(screen.getByRole("button", { name: EMAIL_TOGGLE }));
     await fillEmailForm(user);
     authState.user = { uid: "u1", isAnonymous: false, displayName: null, email: null, providerData: [] };
     rerender(<AuthButton />);
@@ -355,6 +377,7 @@ describe("AuthButton", () => {
     rerender(<AuthButton />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "ورود" }));
+    await user.click(screen.getByRole("button", { name: EMAIL_TOGGLE }));
     expect(screen.getByLabelText("رمز عبور")).toHaveValue("");
   });
 
@@ -502,7 +525,7 @@ describe("AuthButton", () => {
     const user = userEvent.setup();
     render(<AuthButton initialMode="signup" label="ساخت حساب" />);
     await user.click(screen.getByRole("button", { name: "ساخت حساب" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("روزانه ۱۰۰ پرسش رایگان");
+    expect(screen.getByRole("dialog")).toHaveTextContent("روزی ۱۰۰ پرسش رایگان");
   });
 
   it("renders nothing for a full account", () => {
