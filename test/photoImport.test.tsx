@@ -131,7 +131,7 @@ describe("photo import", () => {
     expect(screen.getByLabelText("عنوان")).toHaveValue("جدول ۸۰۵۱");
   });
 
-  it.each(["normal", "special"])("saves the displayed title and derives %s difficulty from the single type selector", async (variant) => {
+  it.each([["easy", "ساده"], ["normal", "عادی"], ["special", "ویژه"]])("saves the displayed title and derives %s difficulty from the single type selector", async (variant, difficulty) => {
     saveAdminSettings({ photo: { variant, puzzleNumber: "8050", meta: { difficulty: "مقدار قدیمی ناسازگار", newspaper: "ایران", author: "طراح" } } });
     createDraft.mockResolvedValue(undefined);
     await readyAutoForm();
@@ -144,7 +144,7 @@ describe("photo import", () => {
     await userEvent.click(screen.getByRole("button", { name: "ساخت پیش‌نویس از نتیجه" }));
     await screen.findByRole("link", { name: "باز کردن برای حل و ویرایش" });
     const draft = createDraft.mock.calls[0]![0];
-    expect(JSON.parse(draft.jsonText).meta).toMatchObject({ title: "جدول ۸۰۵۱", difficulty: variant === "special" ? "ویژه" : "عادی", newspaper: "ایران", author: "طراح", sourceFile: draft.id + "-clues.png" });
+    expect(JSON.parse(draft.jsonText).meta).toMatchObject({ title: "جدول ۸۰۵۱", difficulty, newspaper: "ایران", author: "طراح", sourceFile: draft.id + "-clues.png" });
   });
 
   it("suggests the next numeric id in the main form and keeps it until a draft is saved", () => {

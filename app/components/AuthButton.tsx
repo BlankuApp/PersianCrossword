@@ -17,7 +17,7 @@ import { useAuth, type SyncStatus } from "../AuthContext";
 import { useProfile } from "../profile";
 import { listPuzzles } from "../puzzleLibrary";
 import { loadGeminiKey, loadMirror, saveGeminiKey } from "../progress";
-import { puzzleStatus } from "../puzzleListQuery";
+import { levelRank, puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
 import { needsGoogleRedirect, startGoogleRedirect } from "../googleRedirect";
 import { canBeGuest, holdGuest, useGuestPending } from "../guestSession";
@@ -72,7 +72,7 @@ function computeDifficultyStats(): readonly DifficultyStats[] {
     else row.untouched++;
     byLabel.set(label, row);
   }
-  return [...byLabel].map(([label, row]) => ({
+  return [...byLabel].sort(([a], [b]) => levelRank(a) - levelRank(b)).map(([label, row]) => ({
     label,
     ...row,
     total: row.solved + row.inProgress + row.untouched,

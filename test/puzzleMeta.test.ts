@@ -71,9 +71,9 @@ describe("metaIdProblem", () => {
 
 describe("difficultyOptions", () => {
   it("offers the two levels, plus an unknown current value or an empty choice", () => {
-    expect(difficultyOptions("عادی")).toEqual(["عادی", "ویژه"]);
-    expect(difficultyOptions("ویژه")).toEqual(["عادی", "ویژه"]);
-    expect(difficultyOptions("سخت")).toEqual(["عادی", "ویژه", "سخت"]);
-    expect(difficultyOptions("")).toEqual(["", "عادی", "ویژه"]);
+    expect(difficultyOptions("عادی")).toEqual(["ساده", "عادی", "ویژه"]);
+    expect(difficultyOptions("ویژه")).toEqual(["ساده", "عادی", "ویژه"]);
+    expect(difficultyOptions("سخت")).toEqual(["ساده", "عادی", "ویژه", "سخت"]);
+    expect(difficultyOptions("")).toEqual(["", "ساده", "عادی", "ویژه"]);
   });
 });

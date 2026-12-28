@@ -28,9 +28,9 @@ describe("PuzzleMetaEditor", () => {
     for (const label of ["روزنامه", "طراح"]) expect(screen.getByLabelText(label)).toBeInTheDocument();
   });
 
-  it("offers the two difficulty levels, keeps an unknown value as an extra option", () => {
+  it("offers the difficulty levels, keeps an unknown value as an extra option", () => {
     const { unmount } = render(<Harness />);
-    expect([...screen.getByLabelText("سطح").querySelectorAll("option")].map((o) => o.value)).toEqual(["عادی", "ویژه"]);
+    expect([...screen.getByLabelText("سطح").querySelectorAll("option")].map((o) => o.value)).toEqual(["ساده", "عادی", "ویژه"]);
     unmount();
     render(<PuzzleMetaEditor value={{ ...start, difficulty: "سخت" }} onChange={() => {}} sourceFile="none" size={undefined} />);
     expect(screen.getByLabelText("سطح")).toHaveValue("سخت");
