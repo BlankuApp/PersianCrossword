@@ -106,6 +106,11 @@ Progress sync (`app/cloudProgress.ts`):
   (`localStorage` `persian-crossword-profile`, `app/profile.ts`), merged with `users/{uid}/meta/profile` on every
   sync (`app/cloudProfile.ts`). `mergedFrom` lists guest uids whose progress moved into the account, so public lists
   can skip those leftovers. The Google name/email is never copied into it.
+- Account deletion (`functions/src/account.ts`, "حذف حساب" in the account menu): anything new stored per user must also be
+  removed there and listed in `public/delete-account.html`, the page Google Play's Data safety form links to.
+- Google sign-in in an iPhone home-screen web app (`app/googleRedirect.ts`): no popup there, so the page goes to Google
+  and returns with an ID token. `https://blankuapp.github.io/PersianCrossword/` must stay an authorized redirect URI of
+  the Firebase web OAuth client (Google Cloud Console → Credentials).
 - Guest accounts are made in the background once a puzzle has letters, only through `app/guestSession.ts`: signing in
   as a guest over a real account's leftover letters makes `claimDevice` wipe them.
 
@@ -171,6 +176,17 @@ against fixed values — changing it would make every published puzzle look chan
 
 Merges to `main` auto-deploy to GitHub Pages via `.github/workflows/`.
 Build output uploaded: `app-dist/`.
+
+## Install and offline (web)
+
+- Install: `public/manifest.webmanifest` + `app/install.ts`. The "نصب برنامه" button shows where the browser can ask
+  (Chrome/Edge on computers); iPhone/iPad get the steps in a dialog; Android gets only the Play badge.
+- Offline: `npm run build` ends with `scripts/buildServiceWorker.ts`, which writes `app-dist/sw.js` from
+  `scripts/serviceWorker.js` plus the built page and file list. The page comes from the network first (saved copy
+  when offline or after 4 s); hashed files come from the cache. Admin and old-browser files are not saved.
+  Registered only in web builds, never in `npm run dev` or the Android app.
+- To switch offline off, publish an `sw.js` that deletes the `persian-crossword-app-*` caches and unregisters
+  itself. Just removing the file leaves the old worker running on players' devices.
 
 ## Android (Capacitor)
 

@@ -16,6 +16,7 @@ import { loadPhotoSettings, saveAdminSettings } from "./adminSettings";
 
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
 const suggestedTitle = (number: string) => number ? `جدول ${number}` : "";
+const VARIANT_LABELS: Record<PuzzleVariant, string> = { easy: "ساده", normal: "عادی", special: "ویژه" };
 const DIRECTIONS = [["horizontal", "افقی"], ["vertical", "عمودی"]] as const;
 type Direction = (typeof DIRECTIONS)[number][0];
 type View = "preview" | "json";
@@ -58,7 +59,7 @@ export function PhotoImportSection({ takenIds }: { takenIds: ReadonlySet<string>
   const [idError, setIdError] = useState("");
   const [retryId, setRetryId] = useState("");
   const usedIds = useRef(new Set<string>());
-  const difficulty = variant === "special" ? "ویژه" : "عادی";
+  const difficulty = VARIANT_LABELS[variant];
   const [meta, setMeta] = useState(() => ({
     title: initial.meta.title.trim() ? initial.meta.title : suggestedTitle(initial.puzzleNumber),
     newspaper: initial.meta.newspaper, author: initial.meta.author,
@@ -240,10 +241,10 @@ export function PhotoImportSection({ takenIds }: { takenIds: ReadonlySet<string>
       <section className="ai-card" ref={(el) => { sections.current[0] = el; }} aria-labelledby={`${fieldId}-step1`}>
         <StepHead number={1} id={`${fieldId}-step1`} title="مشخصات جدول" state={steps[0]![1]} status={steps[0]![1] === "done" ? "کامل" : "نیاز به اصلاح"} />
         <div className="ai-fields">
-          <div className="photo-field"><span className="photo-field-heading"><label htmlFor={`${fieldId}-variant`}>نوع جدول</label> <AdminHelp label="نوع جدول">عادی و ویژه را جداگانه وارد کنید؛ تنها بخش‌های همان نوع را انتخاب کنید. تغییر نوع، کادرها و نتیجه‌ها را پاک می‌کند ولی تصاویر باقی می‌مانند.</AdminHelp></span><select id={`${fieldId}-variant`} aria-label="نوع جدول" value={variant} disabled={busy} onChange={(e) => {
+          <div className="photo-field"><span className="photo-field-heading"><label htmlFor={`${fieldId}-variant`}>نوع جدول</label> <AdminHelp label="نوع جدول">عادی و ویژه را جداگانه وارد کنید؛ تنها بخش‌های همان نوع را انتخاب کنید. «ساده» برای روزنامه‌هایی مانند قدس است که یک جدول دارند. تغییر نوع، کادرها و نتیجه‌ها را پاک می‌کند ولی تصاویر باقی می‌مانند.</AdminHelp></span><select id={`${fieldId}-variant`} aria-label="نوع جدول" value={variant} disabled={busy} onChange={(e) => {
             const next = e.target.value as PuzzleVariant;
             setVariant(next); setClueText(""); setGridText(""); setSavedId(""); setMessage("");
-          }}><option value="normal">عادی</option><option value="special">ویژه</option></select></div>
+          }}>{Object.entries(VARIANT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
           <div className="photo-field"><span className="photo-field-heading"><label htmlFor={`${fieldId}-number`}>شماره در روزنامه (اختیاری)</label> <AdminHelp label="شماره در روزنامه">شمارهٔ روی پاسخ را با پرسش‌ها تطبیق دهید؛ پاسخ ممکن است پایین صفحهٔ روز بعد باشد. شمارهٔ بالای صفحه لزوماً شمارهٔ پاسخ‌های پایین آن نیست.</AdminHelp></span><input id={`${fieldId}-number`} aria-label="شماره در روزنامه (اختیاری)" inputMode="numeric" maxLength={8} value={puzzleNumber} disabled={busy} placeholder="مثلاً ۸۰۵۰" onChange={(e) => {
             const next = localizeInputDigits(e.currentTarget).trim();
             setMeta((old) => ({ ...old, title: !old.title.trim() || toPersianDigits(old.title.trim()) === suggestedTitle(puzzleNumber) ? suggestedTitle(next) : old.title }));

@@ -10,6 +10,7 @@ import { loadMembers } from "./members.js";
 
 initializeApp();
 export { createSupportThread, replySupportThread, setSupportStatus, markSupportRead } from "./support.js";
+export { deleteAccount } from "./account.js";
 export { updateCommunity } from "./communityJob.js";
 const GEMINI_KEY = defineSecret("GEMINI_KEY");
 

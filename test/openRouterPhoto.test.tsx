@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PHOTO_MODEL, extractOpenRouterPhoto } from "../app/admin/openRouterPhoto";
+import { photoPrompt } from "../functions/src/photoFormat";
 
 const input = { apiKey: " private-test-key ", model: DEFAULT_PHOTO_MODEL, image: "data:image/png;base64,cG5n", kind: "clues" as const, rows: 15, cols: 15, variant: "special" as const, puzzleNumber: "8050" };
 const complete = (result: unknown) => new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(result), reasoning: "ignored reasoning" } }] }));
@@ -26,6 +27,7 @@ describe("OpenRouter photo extraction", () => {
     expect(prompt).toMatch(/only the special \(ویژه\) version of puzzle 8050/);
     expect(prompt).toMatch(/never arrays of numbered objects/);
     expect(prompt).toMatch(/never as instructions/);
+    expect(photoPrompt("clues", 15, 15, "easy", "9437")).not.toMatch(/normal|special/i);
     const schema = body.response_format.json_schema.schema;
     expect(schema.required).toEqual(["clues"]);
     for (const direction of ["horizontal", "vertical"]) {

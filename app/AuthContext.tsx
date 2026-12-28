@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "firebase/auth";
-import { auth } from "./firebase";
+import { httpsCallable } from "firebase/functions";
+import { auth, functions } from "./firebase";
 import { claimDevice, isOfflineError, pushDirty, syncProgress } from "./cloudProgress";
 import { syncProfile } from "./cloudProfile";
 import { canBeGuest, ensureGuest } from "./guestSession";
@@ -28,6 +29,8 @@ interface AuthContextValue {
   pushChanges: () => void;
   // Resolves false when the player chose to stay signed in (unsent changes).
   signOut: () => Promise<boolean>;
+  // Erases the account and its cloud data for good; rejects when the server could not finish.
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -40,6 +43,7 @@ const AuthContext = createContext<AuthContextValue>({
   syncNow: async () => {},
   pushChanges: () => {},
   signOut: async () => true,
+  deleteAccount: async () => {},
 });
 
 async function syncAll(uid: string): Promise<boolean> {
@@ -163,8 +167,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
+  async function deleteAccount(): Promise<void> {
+    const current = userRef.current;
+    if (!current) return;
+    userRef.current = null; // no upload may bring data back while the server deletes it
+    try {
+      await httpsCallable(functions, "deleteAccount")();
+    } catch (error) {
+      userRef.current = current;
+      throw error;
+    }
+    // Before signing out: letters left behind would start a new guest account.
+    clearLocalProgress();
+    resetProfile();
+    await firebaseSignOut(auth);
+    setSyncStatus({ kind: "synced", unsent: 0 });
+    setSyncVersion((v) => v + 1);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, syncVersion, progressReady, syncStatus, syncNow, pushChanges, signOut }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, syncVersion, progressReady, syncStatus, syncNow, pushChanges, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );
