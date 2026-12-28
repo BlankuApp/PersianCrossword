@@ -95,9 +95,10 @@ export function ProfileDialog({ onClose }: { readonly onClose: () => void }) {
         </fieldset>
 
         <label className="profile-hidden">
-          <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
+          <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} aria-describedby="profile-hidden-note" />
           مرا در فهرست‌های عمومی نشان نده
         </label>
+        <p id="profile-hidden-note" className="profile-note">چند ساعت طول می‌کشد تا از فهرست‌ها حذف شوید.</p>
 
         <div className="profile-actions">
           <button type="submit" className="auth-btn auth-primary-btn">ذخیره</button>

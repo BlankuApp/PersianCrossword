@@ -52,9 +52,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_ST
       db.doc("puzzlePacks/pack").set({ published: true }),
       db.doc("drafts/draft").set({ published: false }),
       db.doc("users/owner/progress/puzzle").set({ score: 1 }),
-      db.doc("users/owner/meta/profile").set({ name: "owner" }),
+      db.doc("users/owner/meta/profile").set({ name: "owner", emoji: "🐧", hidden: true, editedAt: 1, mergedFrom: ["guest"] }),
       db.doc("users/owner/meta/scoreboard").set({ puzzles: {} }),
-      ...["support/owner/owned/first", "support/other/other/first", "support/guest/guest/first", "puzzles/puzzle/image"].map((path) =>
+      db.doc("users/owner/community/standing").set({ week: null }),
+      db.doc("community/summary").set({ schema: 1 }),
+      ...["community/state.json", "support/owner/owned/first", "support/other/other/first", "support/guest/guest/first", "puzzles/puzzle/image"].map((path) =>
         adminStorage(adminApp).bucket().file(path).save(image, { contentType: "image/png" })),
     ]);
   }, 30_000);
@@ -125,17 +127,40 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_ST
     await assertSucceeds(setDoc(doc(adminDb, "drafts/draft"), { published: false }));
   });
 
-  it("lets admins read a player's profile and nothing else of theirs", async () => {
+  it("lets admins read a player's profile, replace its name, and nothing else of theirs", async () => {
     const adminDb = context(clients[2]).firestore();
     const profile = "users/owner/meta/profile";
     await assertSucceeds(getDoc(doc(adminDb, profile)));
-    await assertFails(setDoc(doc(adminDb, profile), { name: "changed" }));
+    await assertSucceeds(updateDoc(doc(adminDb, profile), { name: "changed", emoji: "🐢", editedAt: 2 }));
+    await assertFails(updateDoc(doc(adminDb, profile), { hidden: false }));
+    await assertFails(updateDoc(doc(adminDb, profile), { name: "changed", mergedFrom: [] }));
+    await assertFails(setDoc(doc(adminDb, profile), { name: "changed" })); // would drop the other fields
+    await assertFails(setDoc(doc(adminDb, "users/other/meta/profile"), { name: "new", emoji: "🐢", editedAt: 2 }));
+    await assertFails(updateDoc(doc(context(clients[3]).firestore(), profile), { name: "changed" }));
     await assertFails(deleteDoc(doc(adminDb, profile)));
     await assertFails(getDoc(doc(adminDb, "users/owner/meta/scoreboard")));
     await assertFails(getDoc(doc(adminDb, "users/owner/progress/puzzle")));
     await assertFails(getDocs(collection(adminDb, "users/owner/meta")));
     await assertSucceeds(setDoc(doc(context(clients[0]).firestore(), profile), { name: "owner" }));
     for (const client of [clients[3], clients[6]]) await assertFails(getDoc(doc(context(client).firestore(), profile)));
+  });
+
+  it("publishes the community summary and keeps standings and the server's state private", async () => {
+    const publicDb = env.unauthenticatedContext().firestore();
+    const ownerDb = context(clients[0]).firestore();
+    const adminDb = context(clients[2]).firestore();
+    await assertSucceeds(getDoc(doc(publicDb, "community/summary")));
+    for (const db of [publicDb, ownerDb, adminDb]) {
+      await assertFails(setDoc(doc(db, "community/summary"), { schema: 1 }));
+      await assertFails(getDocs(collection(db, "community")));
+    }
+    await assertSucceeds(getDoc(doc(ownerDb, "users/owner/community/standing")));
+    for (const db of [publicDb, adminDb, context(clients[3]).firestore()]) {
+      await assertFails(getDoc(doc(db, "users/owner/community/standing")));
+    }
+    for (const ctx of [env.unauthenticatedContext(), context(clients[0]), context(clients[2])]) {
+      await assertFails(getBytes(ref(ctx.storage(bucket), "community/state.json")));
+    }
   });
 
   it("preserves owner-only progress and public unlisted puzzle images", async () => {

@@ -15,7 +15,7 @@ export function ProfileCard({ profile, onAccept, onEdit }: ProfileCardProps) {
       <div className="app-promo-text">
         <p>نام شما در جدول انار:</p>
         <h2>{profile.name}</h2>
-        <p>بعداً در فهرست بازیکنان با این نام دیده می‌شوید.</p>
+        <p>در فهرست بازیکنان با این نام دیده می‌شوید.</p>
       </div>
       <div className="app-promo-actions">
         <button type="button" className="auth-btn profile-card-accept" onClick={onAccept}>خوب است</button>

@@ -57,7 +57,9 @@ describe("ProfileDialog", () => {
   });
 
   it("lets the player stay out of public lists", async () => {
-    await userEvent.click(screen.getByRole("checkbox", { name: "مرا در فهرست‌های عمومی نشان نده" }));
+    const checkbox = screen.getByRole("checkbox", { name: "مرا در فهرست‌های عمومی نشان نده" });
+    expect(checkbox).toHaveAccessibleDescription("چند ساعت طول می‌کشد تا از فهرست‌ها حذف شوید.");
+    await userEvent.click(checkbox);
     await userEvent.click(save());
     expect(loadProfile().hidden).toBe(true);
   });
