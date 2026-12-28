@@ -55,6 +55,12 @@ vi.mock("../app/support/supportApi", () => ({
   subscribeOwnThreads: () => () => {},
 }));
 
+const redirect = vi.hoisted(() => ({ needed: false, start: vi.fn() }));
+vi.mock("../app/googleRedirect", () => ({
+  needsGoogleRedirect: () => redirect.needed,
+  startGoogleRedirect: redirect.start,
+}));
+
 vi.mock("@capacitor/core", () => ({
   Capacitor: { isNativePlatform: () => platform.native },
 }));
@@ -115,6 +121,7 @@ describe("AuthButton", () => {
     authState.isAdmin = false;
     authState.syncStatus = { kind: "synced", unsent: 0 };
     platform.native = false;
+    redirect.needed = false;
     vi.clearAllMocks();
     authState.signOut.mockResolvedValue(true);
     firebaseMocks.createUser.mockResolvedValue({});
@@ -151,6 +158,15 @@ describe("AuthButton", () => {
     await waitFor(() => expect(firebaseMocks.signInWithPopup).toHaveBeenCalledOnce());
     expect(nativeAuthMocks.signInWithGoogle).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("leaves for Google instead of opening a popup in an iPhone home-screen app", async () => {
+    redirect.needed = true;
+    const user = await openDialog();
+    await user.click(screen.getByRole("button", { name: "ورود با گوگل" }));
+
+    expect(redirect.start).toHaveBeenCalledOnce();
+    expect(firebaseMocks.signInWithPopup).not.toHaveBeenCalled();
   });
 
   it("bridges the native Google ID token into Firebase JS Auth", async () => {

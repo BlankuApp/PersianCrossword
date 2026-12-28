@@ -19,6 +19,7 @@ import { listPuzzles } from "../puzzleLibrary";
 import { loadGeminiKey, loadMirror, saveGeminiKey } from "../progress";
 import { puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
+import { needsGoogleRedirect, startGoogleRedirect } from "../googleRedirect";
 import { canBeGuest, holdGuest, useGuestPending } from "../guestSession";
 import { isRealUser, subscribeOwnThreads } from "../support/supportApi";
 import { Emoji } from "./Emoji";
@@ -451,7 +452,7 @@ const AUTH_ERRORS: Readonly<Record<string, string>> = {
   "auth/weak-password": "رمز عبور باید دست‌کم ۶ نویسه باشد.",
 };
 
-function authErrorMessage(error: unknown): string {
+export function authErrorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "code" in error) {
     const message = AUTH_ERRORS[String(error.code)];
     if (message) return message;
@@ -512,6 +513,10 @@ function SignInButton({ className, initialMode = "signin", label = "ورود" }:
   }
 
   async function handleGoogleSignIn() {
+    if (!isNative && needsGoogleRedirect()) {
+      startGoogleRedirect(); // finished by finishGoogleRedirect when the app loads again
+      return;
+    }
     await runAuth(async () => {
       if (!isNative) {
         await signInWithPopup(auth, new GoogleAuthProvider());
