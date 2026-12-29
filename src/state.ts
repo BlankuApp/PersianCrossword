@@ -24,6 +24,9 @@ class MutableCrosswordState implements CrosswordState {
   readonly puzzle: CrosswordPuzzle;
 
   private readonly cells = new Map<CellKey, string>();
+  // Saved letters on squares this version of the puzzle doesn't have open: never shown or counted,
+  // but saved back, since another device may already have a version where they fit.
+  private readonly unfitCells: Record<CellKey, string> = {};
 
   constructor(puzzle: CrosswordPuzzle, savedState?: SavedCrosswordState) {
     this.puzzle = puzzle;
@@ -36,6 +39,11 @@ class MutableCrosswordState implements CrosswordState {
       const coord = parseCellKey(key);
       if (!coord) {
         throw new RangeError(`Invalid saved cell key: ${key}`);
+      }
+
+      if (!puzzle.isInBounds(coord) || puzzle.isBlock(coord)) {
+        this.unfitCells[cellKey(coord)] = value;
+        continue;
       }
 
       this.setCell(coord, value);
@@ -127,7 +135,7 @@ class MutableCrosswordState implements CrosswordState {
   }
 
   toJSON(): SavedCrosswordState {
-    const cells: Record<CellKey, string> = {};
+    const cells: Record<CellKey, string> = { ...this.unfitCells };
 
     for (let row = 0; row < this.puzzle.size.rows; row += 1) {
       for (let col = 0; col < this.puzzle.size.cols; col += 1) {

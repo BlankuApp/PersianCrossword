@@ -584,6 +584,13 @@ describe("progress", () => {
     });
   });
 
+  it("leaves letters on squares that are now black out of the status and percent", () => {
+    const stale = { "1,2": "ا", "9,9": "ب" };
+    expect(computeProgress(onDiskPuzzle, { cells: { ...SOLUTION, ...stale } })).toEqual({ status: "done", percent: 100 });
+    expect(computeProgress(onDiskPuzzle, { cells: { "0,3": "س", ...stale } })).toEqual({ status: "progress", percent: 9 });
+    expect(computeProgress(onDiskPuzzle, { cells: stale })).toEqual({ status: "new", percent: 0 });
+  });
+
   it("merges letters with the newer copy on top", () => {
     expect(mergeCells({ a: "1", b: "2" }, 2, { a: "x", c: "3" }, 1)).toEqual({ a: "1", b: "2", c: "3" });
     expect(mergeCells({ a: "1" }, 1, { a: "x" }, 2)).toEqual({ a: "x" });

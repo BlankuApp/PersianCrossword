@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createState, validatePuzzleJson } from "../src/index";
+import { createState, parseCellKey, validatePuzzleJson } from "../src/index";
 import {
   PRACTICE_JSON,
   PRACTICE_PUZZLE,
@@ -29,7 +29,10 @@ describe("practice puzzle", () => {
   it("points only at open squares and only sets letters in open squares", () => {
     for (const { cell, start } of PRACTICE_STEPS) {
       if (cell) expect(PRACTICE_PUZZLE.isBlock(cell)).toBe(false);
-      expect(() => createState(PRACTICE_PUZZLE, { cells: (start ?? {}) as Record<string, string> })).not.toThrow();
+      const state = createState(PRACTICE_PUZZLE);
+      for (const [key, letter] of Object.entries(start ?? {})) {
+        expect(() => state.setCell(parseCellKey(key)!, letter)).not.toThrow();
+      }
     }
   });
 });
