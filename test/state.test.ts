@@ -83,4 +83,23 @@ describe("crossword state", () => {
     expect(() => state.setCell({ row: 9, col: 9 }, "ا")).toThrow(RangeError);
     expect(() => state.setCell({ row: 0, col: 0 }, "اب")).toThrow(RangeError);
   });
+
+  it("ignores saved letters on black or out-of-grid squares but keeps them in the save", () => {
+    const puzzle = compilePuzzle(basicPuzzleV3);
+    const cells = { "0,3": "س", "1,2": "ا", "9,9": "ب", "0,-1": "پ" };
+    const state = createState(puzzle, { cells });
+
+    expect(state.getCell({ row: 0, col: 3 })).toBe("س");
+    expect(state.getCell({ row: 1, col: 2 })).toBeUndefined();
+    expect(state.getCell({ row: 9, col: 9 })).toBeUndefined();
+
+    state.setCell({ row: 0, col: 2 }, "ل");
+    expect(state.toJSON()).toEqual({ cells: { ...cells, "0,2": "ل" } });
+  });
+
+  it("still rejects saved data that was never one letter in a square", () => {
+    const puzzle = compilePuzzle(basicPuzzleV3);
+    expect(() => createState(puzzle, { cells: { bad: "ا" } as never })).toThrow(RangeError);
+    expect(() => createState(puzzle, { cells: { "0,3": "اب" } })).toThrow(RangeError);
+  });
 });
