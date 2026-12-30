@@ -212,6 +212,35 @@ select {
   background: #f4f0f1;
 }
 
+/* This puzzle's points (PuzzleScore): seeds fly from a finished word to the dot. */
+.puzzle-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--toolbar-btn-min-h);
+  padding: 0 10px;
+  font-weight: 600;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.puzzle-score-dot,
+.score-seed {
+  width: 22px;
+  height: 22px;
+  /* A whole pomegranate: crown, body, highlight. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7L8.3 2.5L10.8 4.6L12 2L13.2 4.6L15.7 2.5L15 7Z' fill='%238f1b2e'/%3E%3Ccircle cx='12' cy='14' r='8' fill='%23b3243a'/%3E%3Cpath d='M7 12Q7.5 9 10 8' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' fill='none' opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.score-seed {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+}
+
 /* Check-mode switch: the thumb slides, the track fills; cell colors then ripple (see .cell). */
 .toolbar .check-switch {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;

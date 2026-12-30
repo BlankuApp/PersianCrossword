@@ -64,6 +64,8 @@ import { goHome } from "../router";
 import { useNoBackGesture } from "../gestureExclusion";
 import { BoardWithLabels } from "../components/BoardWithLabels";
 import { CrosswordBoard } from "../components/CrosswordBoard";
+import { PuzzleScore, type WordBurst } from "../components/PuzzleScore";
+import { difficultyLevel } from "../puzzleListQuery";
 import { ActiveClue } from "../components/CluePanel";
 import { HelpTutorial } from "../components/HelpTutorial";
 import { MetaSummary } from "../components/MetaSummary";
@@ -182,6 +184,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   const [solutionImageFailed, setSolutionImageFailed] = useState(false);
   const [sourceImageFailed, setSourceImageFailed] = useState(false);
   const [checkMode, setCheckMode] = useState(loadCheckMode);
+  const [wordBurst, setWordBurst] = useState<WordBurst | null>(null);
   const [sourceCollapsed, setSourceCollapsed] = useState(true);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -357,6 +360,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     const progress = progressOf(puzzle, nextState);
     recordEdit(id, saved, progress);
     clearTimeout(pushTimerRef.current);
+    // The last word gets the solved card and confetti instead.
+    const finished = progress.status === "done" ? undefined : puzzle.slots.find(
+      (slot) => nextState.checkSlot(slot.id) === "correct" && crosswordState?.checkSlot(slot.id) !== "correct",
+    );
+    if (finished) setWordBurst((last) => ({ key: (last?.key ?? 0) + 1, cellKeys: [...slotCellKeys(finished)] }));
     // Only the player's own last letter: opening a solved puzzle or a cloud update doesn't come through here.
     if (!isDraft && progress.status === "done" && crosswordState && progressOf(puzzle, crosswordState).status !== "done") setPuzzleInfo("solved");
     if (progress.status === "done") pushChanges();
@@ -704,6 +712,15 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           ) : null}
         </div>
         <div className="toolbar" ref={toolbarRef}>
+          {/* Only with check mode on: the seeds tell the player a word is right. */}
+          {checkMode && solutionState && puzzle && crosswordState && !editor ? (
+            <PuzzleScore
+              key={`${id}:${syncVersion}`}
+              points={progressOf(puzzle, crosswordState).percent * (difficultyLevel(difficulty) === "special" ? 2 : 1)}
+              burst={wordBurst}
+              boardRef={boardRef}
+            />
+          ) : null}
           {solutionState ? (
             <button
               type="button"
