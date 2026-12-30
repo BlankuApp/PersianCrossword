@@ -9,7 +9,6 @@ import {
   SpellCheck2,
   X,
   Newspaper,
-  Gauge,
   Hash,
   Image,
   ChevronDown,
@@ -66,6 +65,7 @@ import { BoardWithLabels } from "../components/BoardWithLabels";
 import { CrosswordBoard } from "../components/CrosswordBoard";
 import { PuzzleScore, type WordBurst } from "../components/PuzzleScore";
 import { difficultyLevel } from "../puzzleListQuery";
+import { LEVEL_ICONS } from "./HomePage";
 import { ActiveClue } from "../components/CluePanel";
 import { HelpTutorial } from "../components/HelpTutorial";
 import { MetaSummary } from "../components/MetaSummary";
@@ -663,11 +663,12 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   }
 
   if (difficulty) {
+    const LevelIcon = LEVEL_ICONS[difficultyLevel(difficulty)];
     puzzleMetaItems.push({
       key: "difficulty",
       label: "درجه",
       value: difficulty,
-      icon: <Gauge size={14} aria-hidden="true" />,
+      icon: <LevelIcon size={14} strokeWidth={2.2} aria-hidden="true" />,
     });
   }
 
@@ -707,7 +708,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           {puzzleMetaItems.length ? (
             <div className="puzzle-meta" aria-label="اطلاعات جدول">
               {puzzleMetaItems.map((item) => (
-                <span key={item.key} className={`puzzle-meta-item puzzle-meta-item-${item.key}`}>
+                <span key={item.key} className={`puzzle-meta-item puzzle-meta-item-${item.key}`} title={`${item.label} ${item.value}`}>
                   <span className="puzzle-meta-icon">{item.icon}</span>
                   <span className="puzzle-meta-label">{item.label}</span>
                   <span className="puzzle-meta-value">{item.value}</span>

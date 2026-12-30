@@ -1397,16 +1397,19 @@ button.tray-tile:disabled::after {
     display: none;
   }
 
+  /* Only the level's icon (its name is the title): the puzzle's title needs the room. */
   .app-header .puzzle-meta-item-difficulty {
     display: inline-flex;
-    padding: 1px 7px;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    background: #f4f1f1;
   }
 
-  .app-header .puzzle-meta-item-difficulty .puzzle-meta-icon,
-  .app-header .puzzle-meta-item-difficulty .puzzle-meta-label {
+  .app-header .puzzle-meta-item-difficulty svg {
+    width: 18px;
+    height: 18px;
+    color: var(--ink);
+  }
+
+  .app-header .puzzle-meta-item-difficulty .puzzle-meta-label,
+  .app-header .puzzle-meta-item-difficulty .puzzle-meta-value {
     display: none;
   }
 
@@ -1421,11 +1424,6 @@ button.tray-tile:disabled::after {
     flex: 0 0 auto;
     gap: 5px;
     padding: 0 6px;
-  }
-
-  /* With the score showing, the level badge would cut the title short. */
-  .app-header:has(.puzzle-score) .puzzle-meta {
-    display: none;
   }
 
   /* No pill here: the puzzle's title needs the room. */

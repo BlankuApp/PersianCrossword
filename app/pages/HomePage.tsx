@@ -47,7 +47,7 @@ import {
 
 const ITEMS_PER_PAGE = 25;
 
-const LEVEL_ICONS: Record<DifficultyLevel, LucideIcon> = { easy: ChessPawn, normal: ChessKnight, special: ChessQueen };
+export const LEVEL_ICONS: Record<DifficultyLevel, LucideIcon> = { easy: ChessPawn, normal: ChessKnight, special: ChessQueen };
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
