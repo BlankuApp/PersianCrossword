@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { ArrowRight, ChartColumn, FileJson, FilePlus2, Files, MessageSquareText, Pencil, Sparkles, Tag, Trash2, Upload } from "lucide-react";
+import { ArrowRight, ArrowUpDown, ChartColumn, FileJson, FilePlus2, Files, MessageSquareText, Pencil, Search, Sparkles, Tag, Trash2, Upload } from "lucide-react";
 import { useAuth } from "../AuthContext";
 import { PuzzleMetaDialog } from "../components/PuzzleMetaDialog";
 import { DifficultyBadge, ProgressBar } from "../pages/HomePage";
@@ -8,6 +8,7 @@ import { usePuzzleLibrary } from "../puzzleLibrary";
 import { refreshPuzzleCatalog } from "../puzzleSync";
 import { goHome } from "../router";
 import { createDraft, deleteDraft, publishDraft, publishProblems, saveDraftMeta, type Draft } from "./adminApi";
+import { DEFAULT_DRAFT_QUERY, DRAFT_LEVELS, DRAFT_SORTS, DRAFT_STATUSES, draftPaper, filterAndSortDrafts, parseDraftQuery, type DraftListQuery } from "./draftListQuery";
 import { planImport, type ImportFile, type ImportPlan } from "./importPlan";
 import { useDrafts } from "./useDrafts";
 import { PhotoImportSection } from "./PhotoImportSection";
@@ -94,11 +95,7 @@ function AdminContent() {
           ) : drafts.length === 0 ? (
             <p className="admin-note">پیش‌نویسی نیست. از تب «ساخت با هوش‌واره» یا «افزودن با JSON» جدول تازه اضافه کنید.</p>
           ) : (
-            <ul className="admin-drafts">
-              {drafts.map((draft) => (
-                <DraftRow key={draft.id} draft={draft} takenIds={takenIds} />
-              ))}
-            </ul>
+            <DraftList drafts={drafts} takenIds={takenIds} />
           )}
         </section>
       </div>
@@ -122,8 +119,52 @@ function AdminContent() {
   );
 }
 
-function DraftRow({ draft, takenIds }: { draft: Draft; takenIds: ReadonlySet<string> }) {
-  const problems = useMemo(() => draft.imagesPending ? ["بارگذاری تصاویر کامل نشده؛ همان فایل‌ها را دوباره وارد کنید."] : publishProblems(draft.json), [draft.json, draft.imagesPending]);
+function DraftList({ drafts, takenIds }: { drafts: readonly Draft[]; takenIds: ReadonlySet<string> }) {
+  const [saved, setSaved] = useState<DraftListQuery>(() => parseDraftQuery(readAdminSettings().drafts));
+  useEffect(() => { saveAdminSettings({ drafts: saved }); }, [saved]);
+  const papers = useMemo(() => [...new Set(drafts.map(draftPaper).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa")), [drafts]);
+  // A saved newspaper whose drafts are all gone must not hide the rest.
+  const query = papers.includes(saved.paper) ? saved : { ...saved, paper: "" };
+  const problems = useMemo(() => new Map(drafts.map((d) => [d.id, d.imagesPending
+    ? ["بارگذاری تصاویر کامل نشده؛ همان فایل‌ها را دوباره وارد کنید."] : publishProblems(d.json)])), [drafts]);
+  const shown = filterAndSortDrafts(drafts, (d) => !problems.get(d.id)?.length, query);
+  const change = (patch: Partial<DraftListQuery>) => setSaved((q) => ({ ...q, ...patch }));
+  const filtered = Boolean(query.q.trim() || query.paper || query.level || query.status);
+  const select = <K extends "paper" | "level" | "status" | "sort">(key: K, label: string, options: readonly (readonly [DraftListQuery[K], string])[]) => (
+    <label className="list-select">
+      {key === "sort" ? <ArrowUpDown size={15} aria-hidden="true" /> : null}
+      <select aria-label={label} value={query[key]} onChange={(e) => change({ [key]: e.target.value })}>
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </label>
+  );
+
+  return (
+    <>
+      <div className="filter-panel admin-draft-filters">
+        <label className="list-search">
+          <Search size={18} aria-hidden="true" />
+          <input type="search" placeholder="شماره، عنوان یا روزنامه" aria-label="جستجوی پیش‌نویس" value={query.q} onChange={(e) => change({ q: e.target.value })} />
+        </label>
+        {select("paper", "روزنامه", [["", "همهٔ روزنامه‌ها"], ...papers.map((paper) => [paper, paper] as const)])}
+        {select("level", "سطح", DRAFT_LEVELS)}
+        {select("status", "وضعیت", DRAFT_STATUSES)}
+        {select("sort", "ترتیب", DRAFT_SORTS)}
+        {filtered ? <>
+          <span className="admin-draft-count" role="status">{fa(shown.length)} از {fa(drafts.length)}</span>
+          <button type="button" className="list-clear" onClick={() => setSaved({ ...DEFAULT_DRAFT_QUERY, sort: query.sort })}>پاک کردن</button>
+        </> : null}
+      </div>
+      {shown.length ? (
+        <ul className="admin-drafts" aria-label="پیش‌نویس‌ها">
+          {shown.map((draft) => <DraftRow key={draft.id} draft={draft} problems={problems.get(draft.id) ?? []} takenIds={takenIds} />)}
+        </ul>
+      ) : <p className="admin-note">پیش‌نویسی با این مشخصات پیدا نشد.</p>}
+    </>
+  );
+}
+
+function DraftRow({ draft, problems, takenIds }: { draft: Draft; problems: readonly string[]; takenIds: ReadonlySet<string> }) {
   // The admin's own letters on this device (drafts save progress like any puzzle).
   const { syncVersion } = useAuth();
   const percent = useMemo(
@@ -156,7 +197,7 @@ function DraftRow({ draft, takenIds }: { draft: Draft; takenIds: ReadonlySet<str
     <li className="admin-draft">
       <div className="admin-draft-info">
         <strong>{toPersianDigits(title)}</strong>
-        <span className="admin-draft-id">شناسه: <bdi>{toPersianDigits(draft.id)}</bdi></span>
+        <span className="admin-draft-id">شناسه: <bdi>{toPersianDigits(draft.id)}</bdi>{draftPaper(draft) ? ` · ${draftPaper(draft)}` : ""}</span>
         <span className="admin-draft-meta">
           <DifficultyBadge difficulty={draft.json.meta?.difficulty} />
           {percent > 0 ? <ProgressBar percent={percent} /> : <span className="progress-empty">شروع نشده</span>}

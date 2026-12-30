@@ -42,7 +42,7 @@ const original = { schema: 1, file: "admin/old.json", createdAt: 10, updatedAt: 
   json: JSON.stringify({ ...storedPuzzle, meta: { id: "old", title: "آخرین اصلاح", sourceFile: "source.webp" } }) };
 
 const draft = (): Draft => ({ id: "old", json: JSON.parse(original.json), jsonText: original.json,
-  file: original.file, images, updatedAt: original.updatedAt, solutionImageUrl: undefined, sourceImageUrl: undefined });
+  file: original.file, images, createdAt: original.createdAt, updatedAt: original.updatedAt, solutionImageUrl: undefined, sourceImageUrl: undefined });
 const published = (id: string) => {
   const catalog = fake.store.get("catalog/index") as unknown as CatalogDoc;
   const packId = Object.keys(catalog.packs).find((key) => id in catalog.packs[key]!.puzzles)!;

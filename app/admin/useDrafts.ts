@@ -20,7 +20,7 @@ function update(next: DraftsSnapshot): void {
 function subscribe(listener: () => void): () => void {
   _listeners.add(listener);
   _unsubscribe ??= listenDrafts(
-    (drafts) => update({ drafts: [...drafts].sort((a, b) => b.updatedAt - a.updatedAt), loaded: true, error: null }),
+    (drafts) => update({ drafts, loaded: true, error: null }),
     (error) => update({ ..._snapshot, loaded: true, error: error.message }),
   );
   return () => {
