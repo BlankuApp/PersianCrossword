@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "../app/admin/adminApi";
-import { DEFAULT_DRAFT_QUERY, filterAndSortDrafts, parseDraftQuery, type DraftListQuery } from "../app/admin/draftListQuery";
+import { DEFAULT_DRAFT_QUERY, draftPaper, filterAndSortDrafts, parseDraftQuery, type DraftListQuery } from "../app/admin/draftListQuery";
 import { basicPuzzleV3 } from "./fixtures";
 
 function draft(id: string, title: string, newspaper: string, difficulty: string, createdAt: number, updatedAt: number): Draft {
@@ -33,6 +33,13 @@ describe("draft list", () => {
     expect(ids({ paper: "ایران", level: "special" })).toEqual(["100"]);
     expect(ids({ status: "ready" })).toEqual(["100"]);
     expect(ids({ status: "todo" })).toEqual(["99", "101", "102"]);
+  });
+
+  it.each(["paper", "issue-asc"] as const)("survives imported metadata that isn't text when sorting by %s", (sort) => {
+    const odd = draft("103", 5 as unknown as string, 123 as unknown as string, "عادی", 5, 5);
+    const sorted = filterAndSortDrafts([...drafts, odd], () => true, { ...DEFAULT_DRAFT_QUERY, sort });
+    expect(sorted[0]?.id).toBe("103");
+    expect(draftPaper(odd)).toBe("123");
   });
 
   it("ignores broken saved choices", () => {

@@ -39,11 +39,12 @@ export function parseDraftQuery(saved: unknown): DraftListQuery {
   };
 }
 
-export const draftPaper = (draft: Draft): string => draft.json.meta?.newspaper?.trim() ?? "";
+// String(): imported metadata isn't type-checked, so a number can turn up here.
+export const draftPaper = (draft: Draft): string => String(draft.json.meta?.newspaper ?? "").trim();
 
 // The newspaper's own puzzle number exists only inside the title ("جدول ۹۰۸۰").
 function issueNumber(draft: Draft): number | undefined {
-  const digits = /\d+/.exec(toAsciiDigits(draft.json.meta?.title ?? ""))?.[0];
+  const digits = /\d+/.exec(toAsciiDigits(String(draft.json.meta?.title ?? "")))?.[0];
   return digits === undefined ? undefined : Number(digits);
 }
 
