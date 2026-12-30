@@ -185,6 +185,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   const [sourceImageFailed, setSourceImageFailed] = useState(false);
   const [checkMode, setCheckMode] = useState(loadCheckMode);
   const [wordBurst, setWordBurst] = useState<WordBurst | null>(null);
+  // The score counter holds back points from the player's own letters until a word is right.
+  const [scoreWaits, setScoreWaits] = useState(false);
   const [sourceCollapsed, setSourceCollapsed] = useState(true);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -253,6 +255,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   useEffect(() => {
     const restored = loadProgress(id);
     setSavedState(restored);
+    setScoreWaits(false);
     const firstSlot = puzzle?.slots.find((slot) => slot.id === slotId) ?? puzzle?.slots[0];
     setSelection(firstSlot ? selectSlot(firstSlot) : undefined);
     setShowSolution(false);
@@ -269,6 +272,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   useEffect(() => {
     if (syncVersion === 0) return;
     setSavedState(loadProgress(id));
+    setScoreWaits(false);
   }, [id, syncVersion]);
 
   useEffect(() => {
@@ -364,6 +368,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     const finished = progress.status === "done" ? undefined : puzzle.slots.find(
       (slot) => nextState.checkSlot(slot.id) === "correct" && crosswordState?.checkSlot(slot.id) !== "correct",
     );
+    setScoreWaits(progress.status !== "done");
     if (finished) setWordBurst((last) => ({ key: (last?.key ?? 0) + 1, cellKeys: [...slotCellKeys(finished)] }));
     // Only the player's own last letter: opening a solved puzzle or a cloud update doesn't come through here.
     if (!isDraft && progress.status === "done" && crosswordState && progressOf(puzzle, crosswordState).status !== "done") setPuzzleInfo("solved");
@@ -715,9 +720,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           {/* Only with check mode on: the seeds tell the player a word is right. */}
           {checkMode && solutionState && puzzle && crosswordState && !editor ? (
             <PuzzleScore
-              key={`${id}:${syncVersion}`}
               points={progressOf(puzzle, crosswordState).percent * (difficultyLevel(difficulty) === "special" ? 2 : 1)}
               burst={wordBurst}
+              waitForWord={scoreWaits}
               boardRef={boardRef}
             />
           ) : null}

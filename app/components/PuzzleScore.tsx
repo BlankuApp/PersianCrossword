@@ -12,13 +12,15 @@ interface PuzzleScoreProps {
   /** This puzzle's points right now (percent of right letters, doubled for a special puzzle). */
   readonly points: number;
   readonly burst: WordBurst | null;
+  /** The last change was the player's own letter: keep new points for the next finished word. */
+  readonly waitForWord: boolean;
   readonly boardRef: React.RefObject<HTMLDivElement | null>;
 }
 
 // The number waits for a finished word: seeds then fly from the word to the counter, which
-// counts up as they land. Points lost (a letter removed) show at once. Remount it (key) to
-// show `points` with no seeds, as after a cloud update.
-export function PuzzleScore({ points, burst, boardRef }: PuzzleScoreProps) {
+// counts up as they land. Points lost (a letter removed) show at once, and so does any change
+// when `waitForWord` is off (a cloud update, another puzzle, the solved puzzle).
+export function PuzzleScore({ points, burst, waitForWord, boardRef }: PuzzleScoreProps) {
   const [shown, setShown] = useState(points);
   const dotRef = useRef<HTMLSpanElement>(null);
   const burstKeyRef = useRef(burst?.key);
@@ -31,7 +33,7 @@ export function PuzzleScore({ points, burst, boardRef }: PuzzleScoreProps) {
     const isNewWord = burst !== null && burst.key !== burstKeyRef.current;
     burstKeyRef.current = burst?.key;
     if (!isNewWord) {
-      setShown((s) => Math.min(s, points));
+      setShown((s) => (waitForWord ? Math.min(s, points) : points));
       return;
     }
     const dot = dotRef.current;
@@ -72,7 +74,7 @@ export function PuzzleScore({ points, burst, boardRef }: PuzzleScoreProps) {
         dot.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)" }, { transform: "scale(1)" }], { duration: 220 });
       };
     }
-  }, [points, burst, boardRef]);
+  }, [points, burst, waitForWord, boardRef]);
 
   const text = shown.toLocaleString("fa-IR");
   return (
