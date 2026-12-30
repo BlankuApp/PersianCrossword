@@ -59,6 +59,7 @@ export interface Draft {
   readonly jsonText: string;
   readonly file: string;
   readonly images: Partial<Record<ImageKind, DraftImage>>;
+  readonly createdAt: number;
   readonly updatedAt: number;
   readonly imagesPending?: boolean;
   readonly solutionImageUrl: string | undefined;
@@ -81,6 +82,7 @@ function toDraft(id: string, data: DraftDoc): Draft | undefined {
       jsonText: data.json,
       file: data.file,
       images: data.images ?? {},
+      createdAt: data.createdAt ?? 0,
       updatedAt: data.updatedAt ?? 0,
       imagesPending: data.imagesPending === true,
       solutionImageUrl: data.images?.solution ? storageFileUrl(data.images.solution.path) : undefined,

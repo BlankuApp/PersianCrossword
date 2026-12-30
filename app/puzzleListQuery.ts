@@ -51,7 +51,8 @@ const LEVELS = ["easy", "normal", "special"] as const;
 export type DifficultyLevel = (typeof LEVELS)[number];
 
 export function difficultyLevel(difficulty: string | undefined): DifficultyLevel {
-  const label = difficulty?.trim().toLowerCase();
+  // String(): imported metadata isn't type-checked, so a number can turn up here.
+  const label = String(difficulty ?? "").trim().toLowerCase();
   if (label === "ساده" || label === "easy") return "easy";
   return label === "ویژه" || label === "special" ? "special" : "normal";
 }
@@ -63,13 +64,13 @@ export function puzzleStatus(progress: ProgressInfo | undefined): Exclude<Status
 }
 
 // Fold Persian/Arabic-Indic digits to ASCII so typing "8036" or "۸۰۳۶" both find "جدول ۸۰۳۶".
-function searchKey(value: string): string {
+export function searchKey(value: string): string {
   return toAsciiDigits(normalizePersianText(value))
     .toLowerCase()
     .trim();
 }
 
-export function compareIds(a: PuzzleSummary, b: PuzzleSummary): number {
+export function compareIds(a: { readonly id: string }, b: { readonly id: string }): number {
   return a.id.localeCompare(b.id, "fa", { numeric: true });
 }
 

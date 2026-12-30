@@ -4348,6 +4348,21 @@ button.tray-tile:disabled::after {
   color: #8a5a00;
 }
 
+.admin-draft-filters {
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* Two menus per row on phones; four would shrink until their text disappears. */
+.filter-panel.admin-draft-filters .list-select {
+  min-width: min(140px, 40%);
+}
+
+.admin-draft-count {
+  color: #766a6c;
+  font-size: 0.88rem;
+}
+
 .admin-drafts {
   margin: 0;
   padding: 0;

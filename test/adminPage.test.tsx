@@ -106,9 +106,44 @@ describe("admin tabs", () => {
   });
 });
 
+describe("draft filters", () => {
+  const make = (id: string, newspaper: string): Draft => ({ id, json: { ...basicPuzzleV3, meta: { id, title: `جدول ${id}`, newspaper } },
+    jsonText: "", file: "", images: {}, createdAt: 1, updatedAt: 1, solutionImageUrl: undefined, sourceImageUrl: undefined });
+  const rows = () => within(screen.getByRole("list", { name: "پیش‌نویس‌ها" })).getAllByRole("listitem");
+
+  it("filters by newspaper, keeps the choice on return, and drops it once that newspaper has no drafts", async () => {
+    draftState.drafts = [make("1", "ایران"), make("2", "قدس")];
+    const view = render(<AdminPage />);
+    expect(rows()).toHaveLength(2);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "روزنامه" }), "قدس");
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("قدس");
+    expect(screen.getByText("۱ از ۲")).toBeInTheDocument();
+    view.unmount();
+
+    const again = render(<AdminPage />);
+    expect(rows()).toHaveLength(1);
+    again.unmount();
+
+    draftState.drafts = [make("1", "ایران")];
+    render(<AdminPage />);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("ایران");
+  });
+
+  it("says when nothing matches and clears back to the full list", async () => {
+    draftState.drafts = [make("1", "ایران"), make("2", "قدس")];
+    render(<AdminPage />);
+    await userEvent.type(screen.getByRole("searchbox", { name: "جستجوی پیش‌نویس" }), "777");
+    expect(screen.getByText("پیش‌نویسی با این مشخصات پیدا نشد.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "پاک کردن" }));
+    expect(rows()).toHaveLength(2);
+  });
+});
+
 describe("draft metadata and publishing", () => {
   const draft: Draft = { id: "8050", json: { ...basicPuzzleV3, meta: { id: "8050", title: "جدول قدیم" } },
-    jsonText: "{}", file: "admin/8050.json", images: {}, updatedAt: 1, solutionImageUrl: undefined, sourceImageUrl: undefined };
+    jsonText: "{}", file: "admin/8050.json", images: {}, createdAt: 1, updatedAt: 1, solutionImageUrl: undefined, sourceImageUrl: undefined };
   function setup() {
     draftState.drafts = [draft, { ...draft, id: "8051", json: { ...draft.json, meta: { id: "8051", title: "دیگری" } } }];
     render(<AdminPage />);

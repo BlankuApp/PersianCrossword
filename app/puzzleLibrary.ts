@@ -43,6 +43,9 @@ export interface LibrarySnapshot {
   readonly sync: PuzzleSyncState;
 }
 
+// meta isn't type-checked on import: one puzzle with a number here must not break every player's list.
+const text = (value: unknown): string => String(value ?? "");
+
 function deriveSummary(source: PuzzleSource): PuzzleSummary {
   const { slug, json } = source;
   const common = {
@@ -62,11 +65,11 @@ function deriveSummary(source: PuzzleSource): PuzzleSummary {
     const validation = validatePuzzleJson(json);
     return {
       id: String(meta.id ?? slug),
-      title: meta.title ?? slug,
-      newspaper: meta.newspaper ?? "",
-      difficulty: meta.difficulty,
-      author: meta.author ?? "",
-      publishedAt: meta.publishedAt ?? "",
+      title: text(meta.title ?? slug),
+      newspaper: text(meta.newspaper),
+      difficulty: text(meta.difficulty) || undefined,
+      author: text(meta.author),
+      publishedAt: text(meta.publishedAt),
       rows: meta.size?.rows ?? json.grid.length,
       cols: meta.size?.cols ?? (json.grid[0]?.length ?? 0),
       ...common,
