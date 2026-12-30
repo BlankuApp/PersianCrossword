@@ -1360,21 +1360,21 @@ button.tray-tile:disabled::after {
     --active-clue-min-h: 40px;
     --stack-gap: 4px;
     --tray-tile-size: 2em;
-    --font-h1: clamp(1.1rem, 5.4vw, 1.45rem);
+    --font-h1: clamp(1.05rem, 4.8vw, 1.45rem);
   }
 
   .app-header {
     align-items: center;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 6px;
   }
 
   .app-header-meta {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
     flex: 1 1 auto;
     min-width: 0;
   }
@@ -1419,7 +1419,26 @@ button.tray-tile:disabled::after {
 
   .toolbar > button {
     flex: 0 0 auto;
-    padding: 0 8px;
+    gap: 5px;
+    padding: 0 6px;
+  }
+
+  /* With the score showing, the level badge would cut the title short. */
+  .app-header:has(.puzzle-score) .puzzle-meta {
+    display: none;
+  }
+
+  /* No pill here: the puzzle's title needs the room. */
+  .puzzle-score {
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .puzzle-score-dot {
+    width: 18px;
+    height: 18px;
   }
 
   .cell-number {
