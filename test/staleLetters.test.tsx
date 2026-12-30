@@ -39,3 +39,13 @@ it("clears the leftover letters too when the player resets the puzzle", async ()
   await user.click(screen.getByRole("button", { name: "تایید" }));
   expect(loadProgress("stale").cells).toEqual({});
 });
+
+it("shows the puzzle's score to an admin too, on a published puzzle and on a draft", () => {
+  const save = async () => {};
+  const published = render(<SolverPage id="stale" json={json} editor={{ kind: "published", save }} />);
+  expect(screen.getByTitle("امتیاز این جدول")).toBeInTheDocument();
+  published.unmount();
+
+  render(<SolverPage id="stale" json={json} editor={{ kind: "draft", save }} />);
+  expect(screen.getByTitle("امتیاز این جدول")).toBeInTheDocument();
+});
