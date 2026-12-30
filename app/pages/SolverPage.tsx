@@ -9,7 +9,6 @@ import {
   SpellCheck2,
   X,
   Newspaper,
-  Gauge,
   Hash,
   Image,
   ChevronDown,
@@ -64,6 +63,9 @@ import { goHome } from "../router";
 import { useNoBackGesture } from "../gestureExclusion";
 import { BoardWithLabels } from "../components/BoardWithLabels";
 import { CrosswordBoard } from "../components/CrosswordBoard";
+import { PuzzleScore, type WordBurst } from "../components/PuzzleScore";
+import { difficultyLevel } from "../puzzleListQuery";
+import { LEVEL_ICONS } from "./HomePage";
 import { ActiveClue } from "../components/CluePanel";
 import { HelpTutorial } from "../components/HelpTutorial";
 import { MetaSummary } from "../components/MetaSummary";
@@ -182,6 +184,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   const [solutionImageFailed, setSolutionImageFailed] = useState(false);
   const [sourceImageFailed, setSourceImageFailed] = useState(false);
   const [checkMode, setCheckMode] = useState(loadCheckMode);
+  const [wordBurst, setWordBurst] = useState<WordBurst | null>(null);
+  // The score counter holds back points from the player's own letters until a word is right.
+  const [scoreWaits, setScoreWaits] = useState(false);
   const [sourceCollapsed, setSourceCollapsed] = useState(true);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -250,6 +255,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   useEffect(() => {
     const restored = loadProgress(id);
     setSavedState(restored);
+    setScoreWaits(false);
     const firstSlot = puzzle?.slots.find((slot) => slot.id === slotId) ?? puzzle?.slots[0];
     setSelection(firstSlot ? selectSlot(firstSlot) : undefined);
     setShowSolution(false);
@@ -266,6 +272,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   useEffect(() => {
     if (syncVersion === 0) return;
     setSavedState(loadProgress(id));
+    setScoreWaits(false);
   }, [id, syncVersion]);
 
   useEffect(() => {
@@ -357,6 +364,12 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     const progress = progressOf(puzzle, nextState);
     recordEdit(id, saved, progress);
     clearTimeout(pushTimerRef.current);
+    // The last word gets the solved card and confetti instead.
+    const finished = progress.status === "done" ? undefined : puzzle.slots.find(
+      (slot) => nextState.checkSlot(slot.id) === "correct" && crosswordState?.checkSlot(slot.id) !== "correct",
+    );
+    setScoreWaits(progress.status !== "done");
+    if (finished) setWordBurst((last) => ({ key: (last?.key ?? 0) + 1, cellKeys: [...slotCellKeys(finished)] }));
     // Only the player's own last letter: opening a solved puzzle or a cloud update doesn't come through here.
     if (!isDraft && progress.status === "done" && crosswordState && progressOf(puzzle, crosswordState).status !== "done") setPuzzleInfo("solved");
     if (progress.status === "done") pushChanges();
@@ -650,11 +663,12 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   }
 
   if (difficulty) {
+    const LevelIcon = LEVEL_ICONS[difficultyLevel(difficulty)];
     puzzleMetaItems.push({
       key: "difficulty",
       label: "درجه",
       value: difficulty,
-      icon: <Gauge size={14} aria-hidden="true" />,
+      icon: <LevelIcon size={14} strokeWidth={2.2} aria-hidden="true" />,
     });
   }
 
@@ -694,7 +708,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           {puzzleMetaItems.length ? (
             <div className="puzzle-meta" aria-label="اطلاعات جدول">
               {puzzleMetaItems.map((item) => (
-                <span key={item.key} className={`puzzle-meta-item puzzle-meta-item-${item.key}`}>
+                <span key={item.key} className={`puzzle-meta-item puzzle-meta-item-${item.key}`} title={`${item.label} ${item.value}`}>
                   <span className="puzzle-meta-icon">{item.icon}</span>
                   <span className="puzzle-meta-label">{item.label}</span>
                   <span className="puzzle-meta-value">{item.value}</span>
@@ -704,6 +718,15 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
           ) : null}
         </div>
         <div className="toolbar" ref={toolbarRef}>
+          {/* Only with check mode on: the seeds tell the player a word is right. */}
+          {checkMode && solutionState && puzzle && crosswordState && !editor ? (
+            <PuzzleScore
+              points={progressOf(puzzle, crosswordState).percent * (difficultyLevel(difficulty) === "special" ? 2 : 1)}
+              burst={wordBurst}
+              waitForWord={scoreWaits}
+              boardRef={boardRef}
+            />
+          ) : null}
           {solutionState ? (
             <button
               type="button"

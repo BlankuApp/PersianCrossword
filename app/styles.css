@@ -212,6 +212,35 @@ select {
   background: #f4f0f1;
 }
 
+/* This puzzle's points (PuzzleScore): seeds fly from a finished word to the dot. */
+.puzzle-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--toolbar-btn-min-h);
+  padding: 0 10px;
+  font-weight: 600;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.puzzle-score-dot,
+.score-seed {
+  width: 22px;
+  height: 22px;
+  /* A whole pomegranate: crown, body, highlight. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7L8.3 2.5L10.8 4.6L12 2L13.2 4.6L15.7 2.5L15 7Z' fill='%238f1b2e'/%3E%3Ccircle cx='12' cy='14' r='8' fill='%23b3243a'/%3E%3Cpath d='M7 12Q7.5 9 10 8' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' fill='none' opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.score-seed {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+}
+
 /* Check-mode switch: the thumb slides, the track fills; cell colors then ripple (see .cell). */
 .toolbar .check-switch {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -1331,21 +1360,21 @@ button.tray-tile:disabled::after {
     --active-clue-min-h: 40px;
     --stack-gap: 4px;
     --tray-tile-size: 2em;
-    --font-h1: clamp(1.1rem, 5.4vw, 1.45rem);
+    --font-h1: clamp(1.05rem, 4.8vw, 1.45rem);
   }
 
   .app-header {
     align-items: center;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 6px;
   }
 
   .app-header-meta {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
     flex: 1 1 auto;
     min-width: 0;
   }
@@ -1368,16 +1397,19 @@ button.tray-tile:disabled::after {
     display: none;
   }
 
+  /* Only the level's icon (its name is the title): the puzzle's title needs the room. */
   .app-header .puzzle-meta-item-difficulty {
     display: inline-flex;
-    padding: 1px 7px;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    background: #f4f1f1;
   }
 
-  .app-header .puzzle-meta-item-difficulty .puzzle-meta-icon,
-  .app-header .puzzle-meta-item-difficulty .puzzle-meta-label {
+  .app-header .puzzle-meta-item-difficulty svg {
+    width: 18px;
+    height: 18px;
+    color: var(--ink);
+  }
+
+  .app-header .puzzle-meta-item-difficulty .puzzle-meta-label,
+  .app-header .puzzle-meta-item-difficulty .puzzle-meta-value {
     display: none;
   }
 
@@ -1390,7 +1422,21 @@ button.tray-tile:disabled::after {
 
   .toolbar > button {
     flex: 0 0 auto;
-    padding: 0 8px;
+    gap: 5px;
+    padding: 0 6px;
+  }
+
+  /* No pill here: the puzzle's title needs the room. */
+  .puzzle-score {
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .puzzle-score-dot {
+    width: 18px;
+    height: 18px;
   }
 
   .cell-number {
