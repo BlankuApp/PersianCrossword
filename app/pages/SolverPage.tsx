@@ -719,7 +719,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
         </div>
         <div className="toolbar" ref={toolbarRef}>
           {/* Only with check mode on: the seeds tell the player a word is right. */}
-          {checkMode && solutionState && puzzle && crosswordState && !editor ? (
+          {checkMode && solutionState && puzzle && crosswordState ? (
             <PuzzleScore
               points={progressOf(puzzle, crosswordState).percent * (difficultyLevel(difficulty) === "special" ? 2 : 1)}
               burst={wordBurst}
