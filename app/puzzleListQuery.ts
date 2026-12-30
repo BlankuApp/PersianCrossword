@@ -51,7 +51,8 @@ const LEVELS = ["easy", "normal", "special"] as const;
 export type DifficultyLevel = (typeof LEVELS)[number];
 
 export function difficultyLevel(difficulty: string | undefined): DifficultyLevel {
-  const label = difficulty?.trim().toLowerCase();
+  // String(): imported metadata isn't type-checked, so a number can turn up here.
+  const label = String(difficulty ?? "").trim().toLowerCase();
   if (label === "ساده" || label === "easy") return "easy";
   return label === "ویژه" || label === "special" ? "special" : "normal";
 }

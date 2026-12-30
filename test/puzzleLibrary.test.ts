@@ -29,6 +29,12 @@ describe("puzzle library", () => {
     expect(getPuzzleById("7")).toBeUndefined();
   });
 
+  it("turns metadata numbers into text", () => {
+    const meta = { ...json.meta, id: "8", title: 9080, newspaper: 1, difficulty: 3, author: 4, publishedAt: 2026 };
+    setPuzzleSources([{ slug: "8", hash: "h", json: { ...json, meta } as unknown as CrosswordJson }]);
+    expect(getPuzzleById("8")).toMatchObject({ title: "9080", newspaper: "1", difficulty: "3", author: "4", publishedAt: "2026" });
+  });
+
   it("marks a puzzle it can't read instead of dropping it", () => {
     setPuzzleSources([{ slug: "broken", hash: "h", json: { version: 3 } as unknown as CrosswordJson }]);
     expect(getPuzzleById("broken")?.error).toBeTruthy();

@@ -153,7 +153,8 @@ function GitHubIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 
 export function DifficultyBadge({ difficulty }: { difficulty: string | undefined }) {
-  const label = difficulty?.trim();
+  // String(): an imported draft can hold a number.
+  const label = String(difficulty ?? "").trim();
 
   if (!label) return <span>—</span>;
 

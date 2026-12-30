@@ -80,6 +80,7 @@ describe("puzzle list query", () => {
   it("reads the level from the label, treating unknown labels as normal", () => {
     expect(["ساده", " Easy ", "عادی", "سخت", undefined, "ویژه", "special"].map(difficultyLevel)).toEqual(
       ["easy", "easy", "normal", "normal", "normal", "special", "special"]);
+    expect(difficultyLevel(3 as unknown as string)).toBe("normal");
   });
 
   it("groups an issue's levels into one row, easiest first", () => {
