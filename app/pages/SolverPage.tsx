@@ -4,6 +4,7 @@ import {
   ArrowRight,
   HelpCircle,
   Info,
+  Keyboard,
   Eye,
   EyeOff,
   SpellCheck2,
@@ -33,6 +34,7 @@ import {
   validatePuzzleJson,
   CrosswordValidationError,
   type Coord,
+  type Direction,
   type CrosswordPuzzle,
   type Slot,
   type SlotId,
@@ -43,6 +45,7 @@ import {
   handleCellSelection,
   isTouchDevice,
   moveByArrow,
+  sameCoord,
   nextCoordInSlot,
   selectSlot,
   slotCellKeys,
@@ -55,6 +58,8 @@ import {
   recordEdit,
   loadCheckMode,
   saveCheckMode,
+  loadKeyboardMode,
+  saveKeyboardMode,
   loadSeenTutorial,
   saveSeenTutorial,
 } from "../progress";
@@ -62,11 +67,12 @@ import { useAuth } from "../AuthContext";
 import { goHome } from "../router";
 import { useNoBackGesture } from "../gestureExclusion";
 import { BoardWithLabels } from "../components/BoardWithLabels";
-import { CrosswordBoard } from "../components/CrosswordBoard";
+import { CrosswordBoard, SHAKE_FRAMES } from "../components/CrosswordBoard";
 import { PuzzleScore, type WordBurst } from "../components/PuzzleScore";
 import { difficultyLevel } from "../puzzleListQuery";
 import { LEVEL_ICONS } from "./HomePage";
-import { ActiveClue } from "../components/CluePanel";
+import { ActiveClue, play, POP_FRAMES } from "../components/CluePanel";
+import { FullKeyboard } from "../components/FullKeyboard";
 import { HelpTutorial } from "../components/HelpTutorial";
 import { MetaSummary } from "../components/MetaSummary";
 import { PuzzleInfoDialog } from "../components/PuzzleInfoDialog";
@@ -95,6 +101,15 @@ const CONFIRM_TEXT: Record<ConfirmAction, { readonly title: string; readonly bod
   publish: { title: "انتشار جدول", body: "جدول برای همه بازیکنان منتشر می‌شود. ادامه می‌دهید؟" },
   unpublish: { title: "لغو انتشار", body: "جدول از فهرست بازیکنان برداشته و به پیش‌نویس‌ها منتقل می‌شود. ادامه می‌دهید؟" },
 };
+
+// Full keyboard: which box of a word the next letter goes to. Not exact = the first empty one from there.
+interface TypingAim {
+  readonly slotId: SlotId;
+  readonly index: number;
+  readonly exact: boolean;
+  /** The word that was just finished, when that is what moved the typing here. */
+  readonly finished?: Slot;
+}
 
 interface SolverPageProps {
   readonly id: string;
@@ -184,6 +199,10 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   const [solutionImageFailed, setSolutionImageFailed] = useState(false);
   const [sourceImageFailed, setSourceImageFailed] = useState(false);
   const [checkMode, setCheckMode] = useState(loadCheckMode);
+  const [fullKeyboard, setFullKeyboard] = useState(() => loadKeyboardMode() === "full");
+  // Squares filled with the full keyboard, oldest first, so its backspace undoes those and leaves crossing letters alone.
+  const [aim, setAim] = useState<TypingAim | null>(null);
+  const typedRef = useRef<{ readonly slotId: SlotId; readonly coord: Coord }[]>([]);
   const [wordBurst, setWordBurst] = useState<WordBurst | null>(null);
   // The score counter holds back points from the player's own letters until a word is right.
   const [scoreWaits, setScoreWaits] = useState(false);
@@ -244,8 +263,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     return createState(puz, { cells });
   }, [puzzle, debugPuzzle, normalizedJson, isDebugMode, debugEditGrid]);
   const cellSlots = puzzle && selection ? puzzle.getSlotsForCell(selection.coord) : {};
-  const acrossKeys = slotCellKeys(cellSlots.across);
-  const downKeys = slotCellKeys(cellSlots.down);
+  const writingDown = selection?.direction === "down";
+  const activeKeys = slotCellKeys(writingDown ? cellSlots.down : cellSlots.across);
+  const crossKeys = slotCellKeys(writingDown ? cellSlots.across : cellSlots.down);
   function withClueOverride(slot: Slot | undefined): Slot | undefined {
     return slot && clueOverrides[slot.id] ? { ...slot, clue: clueOverrides[slot.id]! } : slot;
   }
@@ -258,6 +278,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     setScoreWaits(false);
     const firstSlot = puzzle?.slots.find((slot) => slot.id === slotId) ?? puzzle?.slots[0];
     setSelection(firstSlot ? selectSlot(firstSlot) : undefined);
+    setAim(null);
+    typedRef.current = [];
     setShowSolution(false);
     setClueOverrides({});
   }, [id, puzzle, slotId]);
@@ -396,11 +418,49 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   }, [isPuzzleSolved]);
 
 
+  // The active word is finished: on to the crossing one, if that still has empty squares.
+  // While letters are checked, a full word with a wrong letter isn't finished yet.
+  const previousStateRef = useRef(crosswordState);
+  const typedInSquareRef = useRef(false);
+  useEffect(() => {
+    const previous = previousStateRef.current;
+    previousStateRef.current = crosswordState;
+    const typedInSquare = typedInSquareRef.current;
+    typedInSquareRef.current = false;
+    if (!puzzle || !selection || !crosswordState || previous === crosswordState || previous?.puzzle !== puzzle) return;
+    const { across, down } = puzzle.getSlotsForCell(selection.coord);
+    const [active, crossing] = selection.direction === "across" ? [across, down] : [down, across];
+    if (!active || !crossing) return;
+    const isFull = (slot: Slot, state: typeof crosswordState) => slot.cells.every((cell) => state.getCell(cell));
+    const isWrong = (cell: Coord, state: typeof crosswordState) => {
+      const answer = checkMode && solutionState?.getCell(cell);
+      return !!answer && answer !== state.getCell(cell);
+    };
+    const isFinished = (state: typeof crosswordState) => isFull(active, state) && !active.cells.some((cell) => isWrong(cell, state));
+    if (!isFinished(crosswordState) || isFinished(previous) || isFull(crossing, crosswordState)) return;
+    setAim({ slotId: crossing.id, index: 0, exact: false, finished: active });
+    // A typed letter goes to the selected square, which must not be the finished word's last one again.
+    const next = typedInSquare ? crossing.cells.find((cell) => !crosswordState.getCell(cell)) : undefined;
+    setSelection({ coord: next ?? selection.coord, direction: crossing.direction });
+  }, [puzzle, selection, crosswordState, solutionState, checkMode]);
+
+  function switchKeyboard(): void {
+    saveKeyboardMode(fullKeyboard ? "tray" : "full");
+    setFullKeyboard(!fullKeyboard);
+    setAim(null);
+  }
+
   function selectCell(coord: Coord): void {
     if (!puzzle) return;
 
+    setAim(null);
     setSelection((current) => {
       const next = handleCellSelection(puzzle, coord, current);
+      // One keyboard serves both words: a new square keeps the direction the player is filling.
+      if (fullKeyboard && next && current && !sameCoord(coord, current.coord)) {
+        const slots = puzzle.getSlotsForCell(next.coord);
+        if (current.direction === "across" ? slots.across : slots.down) return { ...next, direction: current.direction };
+      }
       return next;
     });
     if (!isTouch) focusInput();
@@ -410,6 +470,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     if (!puzzle || !selection) return;
     const slots = puzzle.getSlotsForCell(selection.coord);
     if (!slots.across || !slots.down) return;
+    setAim(null);
     setSelection({ ...selection, direction: selection.direction === "across" ? "down" : "across" });
     if (!isTouch) focusInput();
   }
@@ -420,6 +481,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     if (graphemes.length !== 1) return;
     const nextGrapheme = graphemes[0];
     if (!nextGrapheme) return;
+    if (fullKeyboard) {
+      typeLetter(nextGrapheme);
+      return;
+    }
+    typedInSquareRef.current = true;
     updateCell(selection.coord, nextGrapheme);
     const active = getActiveSlot(puzzle, selection);
     if (active) {
@@ -485,6 +551,95 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     if (!isTouch) focusInput();
   }
 
+  function selectDirection(direction: Direction): void {
+    setAim(null);
+    setSelection((current) => current && { ...current, direction });
+    if (!isTouch) focusInput();
+  }
+
+  // As with the letter tray, letters go to the red box, not to the selected square: moving the
+  // selection would swap the crossing clue and shift the panel under the finger.
+  const typingSlot = fullKeyboard && puzzle ? getActiveSlot(puzzle, selection) : undefined;
+  const typingAim = aim && aim.slotId === typingSlot?.id ? aim : null;
+  const typingIndex = typingSlot ? findTypingIndex(typingSlot, typingAim) : -1;
+  const typingCoord = typingSlot?.cells[typingIndex];
+
+  // A tapped box, else the word's first empty one (at or after the last letter typed, then from the start).
+  // A full word just chosen on the board offers the square that was tapped; -1 = nowhere to type.
+  function findTypingIndex(slot: Slot, from: TypingAim | null): number {
+    if (from?.exact) return from.index;
+    const isEmpty = (cell: Coord) => !crosswordState?.getCell(cell);
+    const next = slot.cells.findIndex((cell, i) => i >= (from?.index ?? 0) && isEmpty(cell));
+    if (next >= 0) return next;
+    const first = slot.cells.findIndex(isEmpty);
+    return first >= 0 || from ? first : slot.cells.findIndex((cell) => sameCoord(cell, selection!.coord));
+  }
+
+  // As with the letter tray, tapping a letter erases it and aims the next one there.
+  function selectBox(coord: Coord, direction: Direction): void {
+    const slot = direction === "across" ? cellSlots.across : cellSlots.down;
+    if (!slot) return;
+    setAim({ slotId: slot.id, index: slot.cells.findIndex((cell) => sameCoord(cell, coord)), exact: true });
+    if (crosswordState?.getCell(coord)) updateCell(coord, null);
+    setSelection((current) => current && { ...current, direction });
+    if (!isTouch) focusInput();
+  }
+
+  function typeLetter(letter: string): void {
+    if (!typingSlot) {
+      if (selection) updateCell(selection.coord, letter);
+      return;
+    }
+    const row = document.querySelector(".active-clue-block-active .word-cells-row");
+    if (!typingCoord) {
+      play(row, SHAKE_FRAMES, 320);
+      return;
+    }
+    const index = typingIndex + 1;
+    // Writing over a full word carries on to its next letter.
+    const isFull = typingSlot.cells.every((cell) => crosswordState?.getCell(cell));
+    setAim({ slotId: typingSlot.id, index, exact: isFull && index < typingSlot.cells.length });
+    typedRef.current.push({ slotId: typingSlot.id, coord: typingCoord });
+    updateCell(typingCoord, letter);
+    play(row?.children[typingIndex], POP_FRAMES, 220);
+    play(boardRef.current?.querySelector(`[data-cell-key="${cellKey(typingCoord)}"]`), POP_FRAMES, 220);
+  }
+
+  // Erases the tapped box, else the last letter typed in this word, else the word's last letter.
+  function eraseLetter(): void {
+    if (!typingSlot) {
+      backspaceCell();
+      return;
+    }
+    // Right after a word was finished and the crossing one took over, the letter to undo is in the finished one.
+    const slot = typingAim?.finished ?? typingSlot;
+    const isFilled = (cell: Coord) => !!crosswordState?.getCell(cell);
+    let target = typingAim?.exact && typingCoord && isFilled(typingCoord) ? typingCoord : undefined;
+    const typed = typedRef.current;
+    while (!target && typed.at(-1)?.slotId === slot.id) {
+      const { coord } = typed.pop()!;
+      if (isFilled(coord)) target = coord;
+    }
+    target ??= [...slot.cells].reverse().find(isFilled);
+    if (!target) return;
+    const erased = target;
+    setAim({ slotId: slot.id, index: slot.cells.findIndex((cell) => sameCoord(cell, erased)), exact: false });
+    if (slot !== typingSlot) setSelection((current) => current && { ...current, direction: slot.direction });
+    updateCell(erased, null);
+  }
+
+  // The red box when it is empty, else the word's first empty box.
+  const hintCoord = typingCoord && !crosswordState?.getCell(typingCoord)
+    ? typingCoord
+    : typingSlot?.cells.find((cell) => !crosswordState?.getCell(cell));
+  const hintLetter = hintCoord && solutionState?.getCell(hintCoord);
+
+  function hintLetterInWord(): void {
+    if (!typingSlot || !hintCoord || !hintLetter) return;
+    setAim({ slotId: typingSlot.id, index: 0, exact: false });
+    updateCell(hintCoord, hintLetter);
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
     if (!puzzle || !selection) return;
 
@@ -492,7 +647,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
 
     if (event.key === "Backspace") {
       event.preventDefault();
-      backspaceCell();
+      if (fullKeyboard) eraseLetter();
+      else backspaceCell();
       return;
     }
 
@@ -500,6 +656,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
       event.preventDefault();
       const next = moveByArrow(puzzle, selection.coord, event.key);
       setSelection({ coord: next, direction: selection.direction });
+      const slot = getActiveSlot(puzzle, { coord: next, direction: selection.direction });
+      setAim(slot ? { slotId: slot.id, index: slot.cells.findIndex((cell) => sameCoord(cell, next)), exact: true } : null);
       return;
     }
 
@@ -513,6 +671,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     if (graphemes.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
 
     event.preventDefault();
+    if (fullKeyboard) {
+      typeLetter(graphemes[0]!);
+      return;
+    }
+    typedInSquareRef.current = true;
     updateCell(selection.coord, graphemes[0]!);
 
     if (active) {
@@ -524,6 +687,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
   function resetProgress(): void {
     if (puzzle) saveEdit(createState(puzzle));
     setRemovedHintTiles(new Map());
+    setAim(null);
     const firstSlot = puzzle?.slots.find((slot) => slot.id === slotId) ?? puzzle?.slots[0];
     setSelection(firstSlot ? selectSlot(firstSlot) : undefined);
   }
@@ -791,6 +955,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               <HelpCircle size={18} aria-hidden="true" />
               <span>راهنما</span>
             </button>
+            {/* Named after the keyboard it brings, as in the account menu's settings. */}
+            <button type="button" onClick={switchKeyboard}>
+              <Keyboard size={18} aria-hidden="true" />
+              <span>{fullKeyboard ? "صفحه‌کلید: حرف‌های پاسخ" : "صفحه‌کلید کامل"}</span>
+            </button>
             {isDraft ? null : (
               <button type="button" onClick={() => setPuzzleInfo("about")} aria-haspopup="dialog">
                 <Info size={18} aria-hidden="true" />
@@ -923,8 +1092,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
                   puzzle={activePuzzle!}
                   state={solutionState}
                   selection={undefined}
-                  acrossKeys={new Set()}
-                  downKeys={new Set()}
+                  activeKeys={new Set()}
+                  crossKeys={new Set()}
                   onCellClick={() => {}}
                   onKeyDown={() => {}}
                 />
@@ -961,7 +1130,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
         </section>
       ) : (
         <>
-          <section className="solver-layout">
+          <section className={`solver-layout${fullKeyboard ? " solver-layout-keyboard" : ""}`}>
             <div className="board-column">
               <div className="board-panel">
                 <BoardWithLabels puzzle={puzzle!}>
@@ -971,8 +1140,9 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
                     puzzle={puzzle!}
                     state={crosswordState!}
                     selection={selection}
-                    acrossKeys={acrossKeys}
-                    downKeys={downKeys}
+                    typingKey={typingCoord && cellKey(typingCoord)}
+                    activeKeys={activeKeys}
+                    crossKeys={crossKeys}
                     onCellClick={selectCell}
                     onKeyDown={handleKeyDown}
                     onInputBeforeInput={handleInputBeforeInput}
@@ -989,7 +1159,7 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
               <ActiveClue
                 slots={{ across: acrossSlotForDisplay, down: downSlotForDisplay }}
                 activeDirection={selection?.direction}
-                showTray={normalizedJson.version === 3}
+                showTray={normalizedJson.version === 3 && !fullKeyboard}
                 getCellValue={(c) => crosswordState?.getCell(c)}
                 onCellChange={updateCell}
                 isDebugMode={isDebugMode}
@@ -1000,7 +1170,13 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
                 getSolutionValue={(c) => solutionState?.getCell(c)}
                 getRemovedHintTileIds={(clueId) => removedHintTiles.get(clueId)}
                 onRemoveHintTile={removeHintTile}
+                onSelectDirection={selectDirection}
+                typingCoord={typingCoord}
+                onSelectBox={fullKeyboard ? selectBox : undefined}
               />
+              {fullKeyboard ? (
+                <FullKeyboard onLetter={typeLetter} onBackspace={eraseLetter} onHint={hintLetterInWord} canHint={!!hintLetter} />
+              ) : null}
             </div>
           </section>
 

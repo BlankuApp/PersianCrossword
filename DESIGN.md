@@ -58,7 +58,7 @@ The tokens are defined at the top of `app/styles.css` (`:root`).
 | `--cell` | `#FFFFFF` | Open square |
 | `--cell-block` | `#3A1E23` | Black square |
 | `--cell-word` | `#F7DDE1` | Squares of the active word |
-| `--cell-down-word` | `#EDE2E4` | Squares of the crossing word (other direction) |
+| `--cell-down-word` | `#EDE2E4` | Squares of the crossing word (the direction not being written) |
 | `--cell-selected` | `#B3243A` | Selected square (letter in `--on-brand`) |
 | `--cell-correct` | `#256B42` | Letter color after a correct check |
 | `--cell-incorrect` | `#C2410C` | Letter color after a wrong check |
@@ -135,7 +135,9 @@ do not compete with the brand red.
 - **Secondary button:** `--surface` background, `--control-border` border, `--ink` text;
   hover `--brand-soft`.
 - **Switch (on):** track `--brand`, label `--brand`.
-- **Active clue box:** `--surface`, `--line-strong` border; the clue number in `--brand`.
+- **Active clue box:** `--surface`, `--line-strong` border. With the full keyboard the active clue has a `--cell-word` background, like its word on the board; with the letter tray it has no mark of its own. The colour glides to the other clue in 260ms (not with reduced motion). Switching direction must not move any text. Both clues always show their letter boxes.
+- **Full keyboard:** three rows of 36px, as low as possible, on `--cell-down-word`; white caps, `--brand` while pressed.
+  At 860px and below it is fixed to the bottom of the screen; on wider screens it sits under the clues.
 - **Badges:** solved ("تکمیل شد") = `--on-brand` on solid `--brand`, like a seed;
   in progress = `--warning` on `--warning-soft`; new = `--brand` on `--brand-soft`.
 - **Puzzle list:** a solved row has a light pink background `#FDF5F6` (hover `--brand-soft`).

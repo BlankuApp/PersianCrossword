@@ -29,8 +29,8 @@ interface CrosswordBoardProps {
   readonly puzzle: ReturnType<typeof compilePuzzle>;
   readonly state: ReturnType<typeof createState>;
   readonly selection: Selection | undefined;
-  readonly acrossKeys: ReadonlySet<string>;
-  readonly downKeys: ReadonlySet<string>;
+  readonly activeKeys: ReadonlySet<string>;
+  readonly crossKeys: ReadonlySet<string>;
   readonly onCellClick: (coord: Coord) => void;
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   readonly onInputBeforeInput?: (event: React.FormEvent<HTMLInputElement>) => void;
@@ -41,6 +41,8 @@ interface CrosswordBoardProps {
   readonly solutionState?: CrosswordState | null;
   /** Cell key of a square to point the player at (the practice tutorial). */
   readonly guideKey?: string | undefined;
+  /** Cell key of the square that gets the next letter, where that isn't simply the selected one. */
+  readonly typingKey?: string | undefined;
 }
 
 export function CrosswordBoard({
@@ -49,8 +51,8 @@ export function CrosswordBoard({
   puzzle,
   state,
   selection,
-  acrossKeys,
-  downKeys,
+  activeKeys,
+  crossKeys,
   onCellClick,
   onKeyDown,
   onInputBeforeInput,
@@ -60,6 +62,7 @@ export function CrosswordBoard({
   checkMode,
   solutionState,
   guideKey,
+  typingKey,
 }: CrosswordBoardProps) {
   const [iconSet] = useState(blockIconSet);
   const blockIcons = useMemo(() => {
@@ -169,12 +172,13 @@ export function CrosswordBoard({
               className={[
                 "cell",
                 isBlock ? "cell-block" : "cell-open",
-                acrossKeys.has(key) ? "cell-active-word" : "",
-                downKeys.has(key) ? "cell-down-word" : "",
+                activeKeys.has(key) ? "cell-active-word" : "",
+                crossKeys.has(key) ? "cell-cross-word" : "",
                 isSelected ? "cell-selected" : "",
                 correctness === "correct" ? "cell-correct" : "",
                 correctness === "incorrect" ? "cell-incorrect" : "",
                 key === guideKey ? "cell-guide" : "",
+                key === typingKey && !isSelected ? "cell-typing" : "",
               ].join(" ")}
               aria-label={`ردیف ${row + 1} ستون ${col + 1}`}
               aria-describedby={slots.across || slots.down ? tooltipId : undefined}

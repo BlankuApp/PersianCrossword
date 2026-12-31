@@ -41,6 +41,22 @@ export function saveCheckMode(value: boolean): void {
   window.localStorage.setItem(CHECK_MODE_KEY, String(value));
 }
 
+// "tray": the answer's letters mixed with a few extra ones; "full": all 32 letters, which is harder.
+export type KeyboardMode = "tray" | "full";
+
+// Dash, not the STORAGE_PREFIX colon — same reason as CHECK_MODE_KEY above.
+const KEYBOARD_MODE_KEY = "persian-crossword-keyboard";
+
+export function loadKeyboardMode(): KeyboardMode {
+  if (typeof window === "undefined") return "tray";
+  return window.localStorage.getItem(KEYBOARD_MODE_KEY) === "full" ? "full" : "tray";
+}
+
+export function saveKeyboardMode(mode: KeyboardMode): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(KEYBOARD_MODE_KEY, mode);
+}
+
 // Dash, not the STORAGE_PREFIX colon — same reason as CHECK_MODE_KEY above.
 const SEEN_TUTORIAL_KEY = "persian-crossword-seen-tutorial";
 

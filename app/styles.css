@@ -333,6 +333,12 @@ select {
   animation: cell-guide-pulse 1.2s ease-in-out infinite;
 }
 
+/* Full keyboard: the square that gets the next letter, like the red box under the clue. */
+.cell-typing {
+  z-index: 1;
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+
 @keyframes cell-guide-pulse {
   50% {
     background: var(--cell-word);
@@ -912,7 +918,7 @@ select {
   background: var(--cell-word);
 }
 
-.cell-down-word {
+.cell-cross-word {
   background: var(--cell-down-word);
 }
 
@@ -999,14 +1005,39 @@ select {
   margin-top: 4px;
 }
 
-.active-clue-block-active {
-  border-inline-start: 3px solid var(--brand);
-  padding-inline-start: calc(var(--active-clue-pad-h) - 3px);
-  margin-inline-start: calc(var(--active-clue-pad-h) * -1);
+/* With the full keyboard the active clue has the colour of its word on the board; with the letter
+   tray only the board shows it. Only painted (shadows carry the colour to the panel's edges), so
+   the text never moves. */
+.active-clue-painted .active-clue-block-active {
+  --reach: calc(var(--active-clue-pad-h) - 4px);
+  border-radius: 3px;
+  background: var(--cell-word);
+  box-shadow: var(--reach) 0 0 4px var(--cell-word), calc(var(--reach) * -1) 0 0 4px var(--cell-word);
 }
 
-.active-clue-block-active-down {
-  border-inline-start-color: var(--down);
+.active-clue-painted .active-clue-block-active .active-clue-label {
+  --label-fg: var(--brand);
+  --label-bg: #ffffff;
+}
+
+/* On a switch the colour glides to the other clue (ClueGlide), under the text of both. */
+.active-clue-painted,
+.active-clue-painted .active-clue-block {
+  position: relative;
+}
+
+.active-clue-glide {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-radius: 7px;
+  background: var(--cell-word);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.active-clue-painted .active-clue-label {
+  transition: background-color 0.26s, color 0.26s;
 }
 
 .active-clue p {
@@ -1121,6 +1152,84 @@ button.tray-tile:disabled::after {
   }
 }
 
+/* The full keyboard, kept as low as it can be: three rows, and the gaps between the caps belong to
+   the buttons, so a touch there still counts. No flex gap or inset: old WebViews lack them. */
+.full-keyboard {
+  --kb-row: 36px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--cell-down-word);
+  direction: ltr;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.kb-row {
+  display: flex;
+}
+
+.kb-key {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--kb-row);
+  padding: 1.5px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kb-cap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--cell);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color 0.12s;
+}
+
+.kb-key-tool .kb-cap {
+  background: var(--line-strong);
+  color: var(--brand-strong);
+}
+
+.kb-cap svg {
+  width: 20px;
+  height: 20px;
+}
+
+.kb-key:enabled:active .kb-cap {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.kb-key:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+
+.kb-key:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.active-clue-pickable .active-clue-block:not(.active-clue-block-active) {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.active-clue-pick:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .word-cells-row {
   display: flex;
   flex-wrap: wrap;
@@ -1176,6 +1285,28 @@ button.tray-tile:disabled::after {
 
 .word-cell-incorrect {
   color: var(--danger);
+}
+
+/* With the full keyboard the boxes stay on one low line, however long the answer. */
+.word-cells-row-fit {
+  flex-wrap: nowrap;
+  gap: 0;
+  width: 0; /* a long answer squeezes its boxes, it must not widen the page */
+  min-width: calc(100% + 2px);
+  margin: 3px -1px 0;
+}
+
+.word-cells-row-fit .word-cell {
+  flex: 0 1 30px;
+  min-width: 0;
+  height: 28px;
+  margin: 0 1px;
+}
+
+.word-cells-row-fit .cell-value {
+  width: auto;
+  max-width: 100%;
+  height: 24px;
 }
 
 .tile-ghost {
@@ -1338,7 +1469,28 @@ button.tray-tile:disabled::after {
   }
 
   .solver-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* At the bottom of the screen, like the phone's own keyboard; the layout keeps its height free. */
+  .solver-layout-keyboard {
+    padding-bottom: calc(3 * 36px + 6px);
+  }
+
+  .full-keyboard {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    padding-bottom: max(2px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .kb-row {
+    max-width: 680px;
+    margin: 0 auto;
   }
 
   .board-with-labels {
@@ -1947,6 +2099,50 @@ button.tray-tile:disabled::after {
   color: var(--brand-strong);
   font-size: 0.8rem;
   line-height: 1.7;
+}
+
+.auth-keyboard-section {
+  margin: 0 0 18px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-keyboard-section legend {
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.auth-keyboard-section label {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.auth-keyboard-section input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  margin-inline-end: 10px;
+  accent-color: var(--brand);
+}
+
+.auth-keyboard-section strong,
+.auth-keyboard-section small {
+  display: block;
+}
+
+.auth-keyboard-section strong {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.auth-keyboard-section small {
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 .auth-gemini-section {

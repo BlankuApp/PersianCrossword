@@ -222,8 +222,8 @@ function Practice({ isTouch, onFinish, onClose }: PracticeProps) {
         puzzle={PRACTICE_PUZZLE}
         state={state}
         selection={selection}
-        acrossKeys={slotCellKeys(slots.across)}
-        downKeys={slotCellKeys(slots.down)}
+        activeKeys={slotCellKeys(slots.across)}
+        crossKeys={slotCellKeys(slots.down)}
         onCellClick={selectCell}
         onKeyDown={handleKeyDown}
         checkMode
