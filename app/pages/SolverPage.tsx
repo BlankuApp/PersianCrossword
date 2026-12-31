@@ -599,6 +599,8 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     // Writing over a full word carries on to its next letter.
     const isFull = typingSlot.cells.every((cell) => crosswordState?.getCell(cell));
     setAim({ slotId: typingSlot.id, index, exact: isFull && index < typingSlot.cells.length });
+    // A square belongs to the word it was last typed in.
+    typedRef.current = typedRef.current.filter(({ coord }) => !sameCoord(coord, typingCoord));
     typedRef.current.push({ slotId: typingSlot.id, coord: typingCoord });
     updateCell(typingCoord, letter);
     play(row?.children[typingIndex], POP_FRAMES, 220);
@@ -616,8 +618,11 @@ export function SolverPage({ id, slotId, json, solutionImageUrl, sourceImageUrl,
     const isFilled = (cell: Coord) => !!crosswordState?.getCell(cell);
     let target = typingAim?.exact && typingCoord && isFilled(typingCoord) ? typingCoord : undefined;
     const typed = typedRef.current;
-    while (!target && typed.at(-1)?.slotId === slot.id) {
-      const { coord } = typed.pop()!;
+    // Not only the newest entries: another word may have been typed in since.
+    for (let i = typed.length - 1; !target && i >= 0; i -= 1) {
+      if (typed[i]!.slotId !== slot.id) continue;
+      const { coord } = typed[i]!;
+      typed.splice(i, 1);
       if (isFilled(coord)) target = coord;
     }
     target ??= [...slot.cells].reverse().find(isFilled);

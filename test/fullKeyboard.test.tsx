@@ -65,6 +65,17 @@ describe("full keyboard", () => {
     expect(cells()).toEqual({ "0,2": "ا" });
   });
 
+  it("undoes the letter typed in this word even after typing in another one", async () => {
+    saveProgress("kb", { cells: { "0,0": "ا" } });
+    render(<SolverPage id="kb" json={puzzle} />);
+    await press("ب");
+    await userEvent.click(screen.getByRole("button", { name: /عمودی اول/ }));
+    await press("ا");
+    await userEvent.click(screen.getByRole("button", { name: /پدر/ }));
+    await userEvent.click(keyboard().getByRole("button", { name: "پاک کردن حرف" }));
+    expect(cells()).toEqual({ "0,0": "ا", "1,3": "ا" });
+  });
+
   it("fills the word whose clue was tapped and keeps that direction on the next square", async () => {
     render(<SolverPage id="kb" json={puzzle} />);
     await userEvent.click(screen.getByRole("button", { name: /عمودی اول/ }));

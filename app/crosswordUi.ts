@@ -123,7 +123,7 @@ const PERSIAN_LETTERS = [
   "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ک", "گ", "ل", "م", "ن", "و", "ه", "ی",
 ] as const;
 
-// The usual Persian keyboard, left to right. Every letter a puzzle can hold is here.
+// The usual Persian keyboard, left to right. No آ, ؤ, ئ or ء: puzzles write those as plain letters.
 export const KEYBOARD_ROWS: readonly (readonly string[])[] = [
   ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "چ"],
   ["ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک", "گ"],
