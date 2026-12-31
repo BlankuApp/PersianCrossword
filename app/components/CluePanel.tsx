@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowLeft, Delete, EllipsisVertical, Flag, Lightbulb, Pencil, Search, WandSparkles, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { normalizePersianText, splitPersianGraphemes, type Coord, type Direction, type Slot } from "../../src/index";
-import { buildLetterTray, type TrayTile } from "../crosswordUi";
+import { buildLetterTray, sameCoord, type TrayTile } from "../crosswordUi";
 import { ClueAiButton } from "./ClueAiDialog";
 import { SHAKE_FRAMES } from "./CrosswordBoard";
 import { LetterGlyph } from "./LetterGlyph";
@@ -20,6 +20,11 @@ interface ActiveClueProps {
   readonly getSolutionValue?: (coord: Coord) => string | undefined;
   readonly getRemovedHintTileIds?: (slotId: Slot["id"]) => readonly string[] | undefined;
   readonly onRemoveHintTile?: (slotId: Slot["id"], tileId: string) => void;
+  /** Tapping anywhere on a clue, its letters and the space around them too, makes its word the active one. */
+  readonly onSelectDirection?: ((direction: Direction) => void) | undefined;
+  /** Also the full keyboard: the box that gets the next letter; tapping a box asks for it, erasing its letter. */
+  readonly typingCoord?: Coord | undefined;
+  readonly onSelectBox?: ((coord: Coord, direction: Direction) => void) | undefined;
 }
 interface ClueBlockProps {
   readonly slot: Slot;
@@ -35,6 +40,9 @@ interface ClueBlockProps {
   readonly getSolutionValue?: ((coord: Coord) => string | undefined) | undefined;
   readonly removedHintTileIds?: readonly string[] | undefined;
   readonly onRemoveHintTile?: ActiveClueProps["onRemoveHintTile"];
+  readonly onSelectDirection?: ActiveClueProps["onSelectDirection"];
+  readonly typingCoord?: Coord | undefined;
+  readonly onSelectBox?: ActiveClueProps["onSelectBox"];
 }
 
 interface DragState {
@@ -54,16 +62,54 @@ const BLANK_LETTER = "_";
 // Pointer travel under this is a tap, not a drag.
 const TAP_SLOP_PX = 6;
 
-const POP_FRAMES: Keyframe[] = [
+export const POP_FRAMES: Keyframe[] = [
   { transform: "scale(1)" },
   { transform: "scale(1.18)" },
   { transform: "scale(1)" },
 ];
 
-function play(el: Element | null | undefined, frames: Keyframe[], duration: number): void {
+export function play(el: Element | null | undefined, frames: Keyframe[], duration: number): void {
   // Optional calls: jsdom (tests) has neither matchMedia nor Element.animate.
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   el?.animate?.(frames, { duration, easing: "ease-out" });
+}
+
+const GLIDE_MS = 260;
+
+/** Carries the active clue's colour from one clue to the other. It is only seen on the way: the block
+ *  paints its own background, which stays clear until the colour arrives. */
+function ClueGlide({ direction }: { readonly direction: Direction | undefined }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const last = useRef<{ direction: Direction | undefined; top: number; height: number } | null>(null);
+  const running = useRef<Animation[]>([]);
+
+  // On every render, because the clues' heights change with their text.
+  useLayoutEffect(() => {
+    const mark = ref.current;
+    const block = mark?.parentElement?.querySelector<HTMLElement>(".active-clue-block-active");
+    if (!mark || !block) {
+      last.current = null;
+      return;
+    }
+    const from = last.current;
+    const to = { direction, top: block.offsetTop - 4, height: block.offsetHeight + 8 };
+    last.current = to;
+    if (!from || from.direction === direction) return;
+    // Switched again on the way: go on from where the colour is now.
+    const moving = running.current.some((a) => a.playState === "running");
+    const start = moving ? { top: mark.offsetTop, height: mark.offsetHeight } : from;
+    running.current.forEach((a) => a.cancel());
+    running.current = [];
+    if (!mark.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const frame = (box: { top: number; height: number }) => ({ top: `${box.top}px`, height: `${box.height}px`, opacity: 1 });
+    const clear = { backgroundColor: "transparent", boxShadow: "none" };
+    running.current = [
+      mark.animate([frame(start), frame(to)], { duration: GLIDE_MS, easing: "cubic-bezier(0.3, 0, 0.2, 1)" }),
+      block.animate([clear, clear], { duration: GLIDE_MS }),
+    ];
+  });
+
+  return <span ref={ref} className="active-clue-glide" aria-hidden="true" />;
 }
 
 export function ActiveClue({
@@ -80,6 +126,9 @@ export function ActiveClue({
   getSolutionValue,
   getRemovedHintTileIds,
   onRemoveHintTile,
+  onSelectDirection,
+  typingCoord,
+  onSelectBox,
 }: ActiveClueProps) {
   if (!slots.across && !slots.down) {
     return (
@@ -89,8 +138,29 @@ export function ActiveClue({
     );
   }
 
+  function handleClick(event: React.MouseEvent<HTMLElement>): void {
+    const target = event.target as Element;
+    // Not the clue's menu, nor a dialog opened from it (React events bubble out of portals too);
+    // the full keyboard's boxes choose the word themselves, in onSelectBox.
+    if (!event.currentTarget.contains(target) || target.closest(".active-clue-head-actions, .solution-modal-backdrop")) return;
+    if (onSelectBox && target.closest(".word-cell")) return;
+    // The panel's own padding belongs to the nearest clue.
+    const blocks = [...event.currentTarget.querySelectorAll<HTMLElement>(".active-clue-block")];
+    const block = target.closest<HTMLElement>(".active-clue-block")
+      ?? blocks.find((el) => event.clientY < el.getBoundingClientRect().bottom + 2)
+      ?? blocks[blocks.length - 1];
+    const direction = block?.dataset.direction as Direction | undefined;
+    if (direction && direction !== activeDirection) onSelectDirection?.(direction);
+  }
+
   return (
-    <section className="active-clue" aria-label="پرسش فعال" aria-live="polite">
+    <section
+      className={`active-clue${onSelectBox ? " active-clue-painted" : ""}${onSelectDirection ? " active-clue-pickable" : ""}`}
+      aria-label="پرسش فعال"
+      aria-live="polite"
+      onClick={handleClick}
+    >
+      {onSelectBox ? <ClueGlide direction={activeDirection} /> : null}
       {slots.across ? (
         <ClueBlock
           slot={slots.across}
@@ -106,6 +176,9 @@ export function ActiveClue({
           getSolutionValue={getSolutionValue}
           removedHintTileIds={getRemovedHintTileIds?.(slots.across.id)}
           onRemoveHintTile={onRemoveHintTile}
+          onSelectDirection={onSelectDirection}
+          typingCoord={typingCoord}
+          onSelectBox={onSelectBox}
         />
       ) : null}
       {slots.down ? (
@@ -123,6 +196,9 @@ export function ActiveClue({
           getSolutionValue={getSolutionValue}
           removedHintTileIds={getRemovedHintTileIds?.(slots.down.id)}
           onRemoveHintTile={onRemoveHintTile}
+          onSelectDirection={onSelectDirection}
+          typingCoord={typingCoord}
+          onSelectBox={onSelectBox}
         />
       ) : null}
     </section>
@@ -143,6 +219,9 @@ function ClueBlock({
   getSolutionValue,
   removedHintTileIds,
   onRemoveHintTile,
+  onSelectDirection,
+  typingCoord,
+  onSelectBox,
 }: ClueBlockProps) {
   const trayTiles = useMemo(() => (showTray ? buildLetterTray(slot) : []), [slot, showTray]);
   const cellValues = useMemo(
@@ -265,6 +344,8 @@ function ClueBlock({
       if (!moved) {
         cleanup();
         onTap();
+        // The tapped letter goes away or is switched off, so a mouse sends no click for the panel to see.
+        if (showTray && !isActive) onSelectDirection?.(slot.direction);
         return;
       }
       const cell = hoveredCell(ev);
@@ -353,9 +434,24 @@ function ClueBlock({
   return (
     <div
       className={`active-clue-block${isActive ? ` active-clue-block-active active-clue-block-active-${slot.direction}` : ""}`}
+      data-direction={slot.direction}
     >
       <div className="active-clue-head">
-        <p>
+        <p
+          className={onSelectDirection ? "active-clue-pick" : undefined}
+          {...(onSelectDirection
+            ? {
+                role: "button",
+                tabIndex: 0,
+                "aria-pressed": isActive,
+                onKeyDown: (event: React.KeyboardEvent) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  onSelectDirection(slot.direction);
+                },
+              }
+            : {})}
+        >
           <span className={`active-clue-label active-clue-label-${slot.direction}`}>
             {slot.direction === "across" ? <ArrowLeft aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
             {slot.groupNum.toLocaleString("fa-IR")} {slot.direction === "across" ? "افقی" : "عمودی"}
@@ -429,52 +525,58 @@ function ClueBlock({
           </div>
         </div>
       ) : null}
-      {showTray && slot.cells.length > 0 ? (
-        <div ref={rowRef} className="word-cells-row" role="group" aria-label="خانه‌های کلمه انتخاب شده" data-no-back-gesture>
+      {(showTray || onSelectBox) && slot.cells.length > 0 ? (
+        <div ref={rowRef} className={`word-cells-row${onSelectBox ? " word-cells-row-fit" : ""}`} role="group" aria-label="خانه‌های کلمه انتخاب شده" data-no-back-gesture>
           {slot.cells.map((coord, i) => {
             const key = coordKey(coord);
             const value = cellValues?.[i];
+            const isTarget = onSelectBox
+              ? isActive && !!typingCoord && sameCoord(coord, typingCoord)
+              : i === targetIndex;
+            const tap = () => (onSelectBox ? onSelectBox(coord, slot.direction) : aimAt(i));
             return (
               <div
                 key={key}
                 className={[
                   "word-cell",
                   value ? "word-cell-filled" : "",
-                  i === targetIndex ? "word-cell-target" : "",
+                  isTarget ? "word-cell-target" : "",
                   drag?.hoverKey === key ? "word-cell-drop-hover" : "",
                   correctness[i] === "correct" ? "word-cell-correct" : "",
                   correctness[i] === "incorrect" ? "word-cell-incorrect" : "",
                 ].join(" ")}
                 data-coord={key}
-                onPointerDown={value ? (e) => startTileDrag(e, value, () => aimAt(i), coord) : undefined}
-                onClick={value ? undefined : () => aimAt(i)}
+                onPointerDown={value ? (e) => startTileDrag(e, value, tap, coord) : undefined}
+                onClick={value ? undefined : tap}
                 style={value ? { touchAction: "none" } : undefined}
               >
                 <LetterGlyph letter={value} />
               </div>
             );
           })}
-          <div className="word-cell-actions">
-            <button
-              type="button"
-              onClick={clearLastLetter}
-              className="clue-backspace-btn"
-              title="پاک کردن حرف"
-              aria-label="پاک کردن آخرین حرف این پاسخ"
-            >
-              <Delete size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={giveHint}
-              disabled={!canGiveHint}
-              className="clue-hint-btn"
-              title="راهنمای این پاسخ"
-              aria-label="راهنمای این پاسخ"
-            >
-              <Lightbulb size={20} aria-hidden="true" />
-            </button>
-          </div>
+          {onSelectBox ? null : (
+            <div className="word-cell-actions">
+              <button
+                type="button"
+                onClick={clearLastLetter}
+                className="clue-backspace-btn"
+                title="پاک کردن حرف"
+                aria-label="پاک کردن آخرین حرف این پاسخ"
+              >
+                <Delete size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={giveHint}
+                disabled={!canGiveHint}
+                className="clue-hint-btn"
+                title="راهنمای این پاسخ"
+                aria-label="راهنمای این پاسخ"
+              >
+                <Lightbulb size={20} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
       {showTray && !isAnswered && trayTiles.length > 0 ? (

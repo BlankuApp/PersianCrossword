@@ -16,7 +16,7 @@ import { auth } from "../firebase";
 import { useAuth, type SyncStatus } from "../AuthContext";
 import { useProfile } from "../profile";
 import { listPuzzles } from "../puzzleLibrary";
-import { loadGeminiKey, loadMirror, saveGeminiKey } from "../progress";
+import { loadGeminiKey, loadKeyboardMode, loadMirror, saveGeminiKey, saveKeyboardMode, type KeyboardMode } from "../progress";
 import { levelRank, puzzleStatus } from "../puzzleListQuery";
 import { FREE_AI_LIMITS, freeAiUsageText, loadFreeAiUsed } from "../gemini";
 import { needsGoogleRedirect, startGoogleRedirect } from "../googleRedirect";
@@ -27,6 +27,11 @@ import { ProfileDialog } from "./ProfileDialog";
 
 type EmailMode = "signin" | "signup" | "reset";
 type UserMenuTab = "activity" | "settings";
+
+const KEYBOARD_OPTIONS: readonly { readonly mode: KeyboardMode; readonly label: string; readonly note: string }[] = [
+  { mode: "tray", label: "حرف‌های پاسخ", note: "حرف‌های هر پاسخ با سه حرف اضافه" },
+  { mode: "full", label: "صفحه‌کلید کامل", note: "همهٔ حرف‌های الفبا؛ سخت‌تر" },
+];
 
 const NO_DIFFICULTY = "بدون سطح";
 const fa = (n: number) => n.toLocaleString("fa-IR");
@@ -100,6 +105,7 @@ export function UserMenu() {
   const [deletion, setDeletion] = useState<"running" | "failed" | "done" | null>(null);
   const [savedGeminiKey, setSavedGeminiKey] = useState(loadGeminiKey);
   const [geminiKey, setGeminiKey] = useState(savedGeminiKey);
+  const [keyboardMode, setKeyboardMode] = useState(loadKeyboardMode);
   const [keyNotice, setKeyNotice] = useState<string | null>(null);
   const activityTabRef = useRef<HTMLButtonElement>(null);
   const settingsTabRef = useRef<HTMLButtonElement>(null);
@@ -354,6 +360,27 @@ export function UserMenu() {
               aria-labelledby="auth-settings-tab"
               hidden={activeTab !== "settings"}
             >
+              <fieldset className="auth-keyboard-section">
+                <legend>صفحه‌کلید جدول</legend>
+                {KEYBOARD_OPTIONS.map(({ mode, label, note }) => (
+                  <label key={mode}>
+                    <input
+                      type="radio"
+                      name="keyboard-mode"
+                      checked={keyboardMode === mode}
+                      onChange={() => {
+                        saveKeyboardMode(mode);
+                        setKeyboardMode(mode);
+                      }}
+                    />
+                    <span>
+                      <strong>{label}</strong>
+                      <small>{note}</small>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
               <div className="auth-gemini-section">
                 <label htmlFor="auth-gemini-key">کلید هوشواره (Gemini)</label>
                 <input

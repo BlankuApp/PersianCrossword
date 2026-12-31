@@ -441,6 +441,20 @@ describe("AuthButton", () => {
     expect(screen.queryByRole("button", { name: "همین حالا تلاش کن" })).not.toBeInTheDocument();
   });
 
+  it("chooses the crossword keyboard in the settings tab and remembers it on the device", async () => {
+    localStorage.removeItem("persian-crossword-keyboard");
+    authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };
+    const user = userEvent.setup();
+    render(<UserMenu />);
+    await user.click(screen.getByRole("button", { name: ACCOUNT }));
+    await user.click(screen.getByRole("tab", { name: "تنظیمات حساب" }));
+    expect(screen.getByRole("radio", { name: /حرف‌های پاسخ/ })).toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: /صفحه‌کلید کامل/ }));
+    expect(screen.getByRole("radio", { name: /صفحه‌کلید کامل/ })).toBeChecked();
+    expect(localStorage.getItem("persian-crossword-keyboard")).toBe("full");
+  });
+
   it("keeps key edits local until save and reopens on the activity tab", async () => {
     localStorage.setItem("persian-crossword-gemini-key", "saved-key");
     authState.user = { uid: "u1", isAnonymous: false, displayName: "کاربر", email: null, providerData: [] };

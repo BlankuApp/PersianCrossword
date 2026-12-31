@@ -123,6 +123,13 @@ const PERSIAN_LETTERS = [
   "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ک", "گ", "ل", "م", "ن", "و", "ه", "ی",
 ] as const;
 
+// The usual Persian keyboard, left to right. No آ, ؤ, ئ or ء: puzzles write those as plain letters.
+export const KEYBOARD_ROWS: readonly (readonly string[])[] = [
+  ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "چ"],
+  ["ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک", "گ"],
+  ["ظ", "ط", "ژ", "ز", "ر", "ذ", "د", "پ", "و"],
+];
+
 /** Unique letters needed to fill `slot` plus a fixed number of unique random decoys, shuffled together. */
 export function buildLetterTray(slot: Slot): readonly TrayTile[] {
   const realLetters = slot.answer ? splitPersianGraphemes(slot.answer) : [];
